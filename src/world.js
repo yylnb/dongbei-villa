@@ -3,6 +3,8 @@ import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { STAIR, STAIR_HOLE } from "./navigation.js";
 import { buildAttic } from "./attic.js";
+import { buildUpperCommon } from "./upper.js";
+import { buildGround } from "./ground.js";
 
 export const rooms = [
   {
@@ -10,50 +12,92 @@ export const rooms = [
     name: "客厅",
     en: "LIVING ROOM",
     floor: 0,
-    point: [6.4, 0, 3.1],
-    look: [3.6, 1.3, 2.5],
-    label: [4, 1.4, 2.7],
-    description: "浅色沙发、木作展示柜与共享起居空间。",
+    point: [8.3, 0, 3.8],
+    look: [4.25, 1.56, 3.8],
+    label: [7.1, 1.3, 4.1],
+    description: "L 形双沙发与灰色茶几，电视背墙连着卧室门墙，茶几前留有过道。",
   },
   {
     id: "dining",
-    name: "餐区",
-    en: "DINING ROOM",
+    name: "弧窗桌区",
+    en: "BAY WINDOW TABLE",
     floor: 0,
-    point: [7.2, 0, 7.2],
-    look: [9.5, 1, 6.6],
-    label: [9.4, 1.5, 6.5],
-    description: "木色长桌连接厨房与日常起居动线。",
+    point: [11.4, 0, 1.2],
+    look: [8.2, 1.08, 0.45],
+    label: [8.2, 1.35, 0.45],
+    description: "扩大落地窗旁的一张高实木桌，周围没有椅子。",
   },
   {
     id: "kitchen",
     name: "厨房",
     en: "KITCHEN",
     floor: 0,
-    point: [9.6, 0, 3.3],
-    look: [10, 1.3, 1],
-    label: [10, 1.7, 2],
-    description: "木色橱柜、浅色台面和临窗操作区。",
+    point: [13.4, 0, 4.5],
+    look: [14.8, 1.2, 5.1],
+    label: [13.5, 1.4, 4.2],
+    description: "负 Y 侧外扩的同一个厨房，U 形台面旁与大厅开放相通。",
   },
   {
     id: "stairs",
     name: "木楼梯",
     en: "STAIR HALL",
     floor: 0,
-    point: [1.95, 0, 3.45],
-    look: [1.95, 2.2, 7.7],
-    label: [1.95, 1.7, 5.7],
-    description: "沿木楼梯向上行走，可进入二层过厅。",
+    point: [11.2, 0, 5.05],
+    look: [11.2, 2.2, 7.8],
+    label: [11.2, 1.7, 7.1],
+    description: "紧靠厨房后方墙边的转向木楼梯，先朝 +X 上行，经平台转向后朝 +Y 到二楼。",
+  },
+  {
+    id: "entrance", name: "入户", en: "ENTRANCE", floor: 0,
+    point: [13, 0, 1.2], look: [10, 1.6, 1.2], label: [12, 1.2, 1.2],
+    description: "靠近坐标原点，沿 +Y 方向入户，左侧为同一个外扩厨房。",
+  },
+  {
+    id: "mahjong", name: "麻将桌", en: "MAHJONG TABLE", floor: 0,
+    point: [4.75, 0, 8.6], look: [6, 0.9, 8.6], label: [6, 1.2, 8.6],
+    description: "位于起居区、木楼梯和卧室 B 之间，桌旁通道通往两个卧室。",
+  },
+  {
+    id: "ground-bedroom-b", name: "一楼卧室 B", en: "GROUND BEDROOM B", floor: 0,
+    point: [0.75, 0, 7.45], look: [-1.3, 0.9, 7.45], label: [0.9, 1.2, 7.45],
+    description: "木楼梯正前方的卧室，先布置一张床和少量盆栽，内部尺寸为估算。",
+  },
+  {
+    id: "ground-bedroom-a", name: "一楼卧室 A", en: "GROUND BEDROOM A", floor: 0,
+    point: [0.75, 0, 13], look: [-1.3, 0.9, 13], label: [0.9, 1.2, 13],
+    description: "位于卧室 B 左侧的独立卧室，先布置床和盆栽，门向为保守补全。",
   },
   {
     id: "landing",
     name: "二层过厅",
     en: "UPPER HALL",
     floor: 1,
-    point: [5.8, 3.2, 8.1],
-    look: [5.8, 4.5, 6.5],
-    label: [5.4, 4.3, 8.1],
-    description: "木地板过厅连接楼梯、休闲区与卧室。",
+    point: [7.75, 3.2, 8.25],
+    look: [5, 4.8, 8.25],
+    label: [7.75, 4.3, 8.25],
+    description: "木地板过厅连接挑空栏廊、房门与上三楼的木楼梯。",
+  },
+  {
+    id: "upper-study",
+    name: "二层长桌区",
+    en: "UPPER STUDY",
+    floor: 1,
+    point: [2.05, 3.2, 4.95],
+    pitch: -0.12,
+    look: [2.0, 4.4, 2.7],
+    label: [2.0, 4.4, 3.1],
+    description: "临挑空的木长桌、绿色坐垫木椅与侧墙电视。",
+  },
+  {
+    id: "atrium",
+    name: "挑空栏廊",
+    en: "ATRIUM GALLERY",
+    floor: 1,
+    point: [3.6, 3.2, 2.95],
+    pitch: -0.52,
+    look: [3.8, 2.3, 1.1],
+    label: [3.0, 4.3, 2.35],
+    description: "木栏杆围合两层挑空，能俯看一层与悬垂环形吊灯。",
   },
   {
     id: "attic-landing",
@@ -100,7 +144,7 @@ export const rooms = [
     name: "卧室",
     en: "BEDROOM",
     floor: 1,
-    point: [9.1, 3.2, 5.6],
+    point: [9.1, 3.2, 4.75],
     look: [10, 4.2, 2.7],
     label: [10, 4.6, 3],
     description: "保留温暖木作与浅色织物，呈现安静的住宅氛围。",
@@ -236,7 +280,7 @@ export function buildVilla(scene, { textures = true } = {}) {
     wood = surface("wood"),
     pine = surface("pine");
   const m = {
-    wall: mat("#f2eee4"),
+    wall: mat("#f5f5f2"),
     trim: mat("#fcfaf4"),
     wood: mat("#b17c4d", 0.6, { map: grain, bumpMap: grain, bumpScale: 0.015 }),
     lightWood: mat("#e3c69c", 0.65, { map: grain }),
@@ -250,6 +294,12 @@ export function buildVilla(scene, { textures = true } = {}) {
     }),
     curtain: mat("#738c91", 1, { bumpMap: weave, bumpScale: 0.015 }),
     fabric: mat("#e8e3d8", 1, { bumpMap: weave, bumpScale: 0.018 }),
+    sofa: mat("#cf9263", 1, { bumpMap: weave, bumpScale: 0.015 }),
+    seat: mat("#527b70", 1, { bumpMap: weave, bumpScale: 0.012 }),
+    stone: mat("#bebfba", 0.5, { bumpMap: tile, bumpScale: 0.003 }),
+    felt: mat("#356b58", 1, { bumpMap: weave, bumpScale: 0.008 }),
+    fire: mat("#803321", 0.8, { emissive: "#e34a17", emissiveIntensity: 0.8 }),
+    ember: mat("#ed8c34", 0.8, { emissive: "#ff6621", emissiveIntensity: 1.3 }),
     pillow: mat("#8b977e", 1, { bumpMap: weave, bumpScale: 0.015 }),
     dark: mat("#303d35"),
     black: mat("#1c2223", 0.25),
@@ -332,12 +382,12 @@ export function buildVilla(scene, { textures = true } = {}) {
   function horizontal(g, z, a, b, base = 0, cut = false) {
     wall(g, (a + b) / 2, z, b - a, 0.16, base, 3.2, cut);
   }
-  function vertical(g, x, a, b, base = 0, cut = false) {
-    wall(g, x, (a + b) / 2, 0.16, b - a, base, 3.2, cut);
+  function vertical(g, x, a, b, base = 0, cut = false, thickness = 0.16) {
+    wall(g, x, (a + b) / 2, thickness, b - a, base, 3.2, cut);
   }
-  function windowFront(g, a, b, z, base = 0) {
-    horizontal(g, z, 0, a, base);
-    horizontal(g, z, b, 12, base);
+  function windowFront(g, a, b, z, base = 0, start = 0, end = 12) {
+    horizontal(g, z, start, a, base);
+    horizontal(g, z, b, end, base);
     wall(g, (a + b) / 2, z, b - a, 0.16, base, 0.85);
     wall(g, (a + b) / 2, z, b - a, 0.16, base + 2.65, 0.55);
     box(g, b - a, 1.8, 0.035, (a + b) / 2, base + 1.75, z, m.glass);
@@ -404,38 +454,53 @@ export function buildVilla(scene, { textures = true } = {}) {
       g.add(leaf);
     }
   }
-  function sofa(g, x, z, rot = 0) {
+  function sofa(g, x, z, rot = 0, width = 3.1, patterned = false) {
     const s = new THREE.Group();
     s.position.set(x, 0, z);
     s.rotation.y = rot;
     g.add(s);
-    box(s, 3.1, 0.35, 1, 0, 0.45, 0, m.fabric, false, true);
-    box(s, 3.1, 0.8, 0.22, 0, 0.9, -0.46, m.fabric, false, true);
-    for (const xx of [-1.45, 1.45])
+    s.name = patterned ? "Photo living sofa" : "Sofa";
+    box(s, width, 0.35, 1, 0, 0.45, 0, m.fabric, false, true);
+    box(s, width, 0.8, 0.22, 0, 0.9, -0.46, m.sofa, false, true);
+    for (const xx of [-width / 2 + 0.1, width / 2 - 0.1])
       box(s, 0.2, 0.7, 1.06, xx, 0.65, 0, m.fabric, false, true);
-    for (const xx of [-0.97, 0, 0.97]) {
-      box(s, 0.91, 0.16, 0.78, xx, 0.69, 0.03, m.fabric, false, true);
-      box(s, 0.55, 0.45, 0.16, xx, 0.97, -0.24, m.pillow, false, true);
+    for (const xx of [-(width - 0.3) / 3, 0, (width - 0.3) / 3]) {
+      box(s, (width - 0.3) / 3 - 0.035, 0.16, 0.78, xx, 0.69, 0.03, m.seat, false, true);
+      const cushion = box(s, (width - 0.4) / 3 - 0.05, 0.58, 0.23, xx, 0.99, -0.24, m.sofa, false, true);
+      cushion.rotation.x = -0.12;
     }
-    for (const xx of [-1.28, 1.28])
+    if (patterned) {
+      // Alternating cream diagonal strips echo the photographed chevron seat cover.
+      for (let i = 0; i < 10; i++) {
+        const strip = box(s, (width - 0.42) / 10, 0.012, 0.48,
+          -width / 2 + 0.25 + i * (width - 0.5) / 9, 0.782, 0.04, m.fabric);
+        strip.rotation.y = i % 2 ? 0.65 : -0.65;
+      }
+      for (const side of [-1, 1]) {
+        const pillow = box(s, 0.48, 0.44, 0.2, side * (width / 2 - 0.43), 0.97, 0.08, m.sofa, false, true);
+        pillow.rotation.z = side * 0.22;
+      }
+    }
+    for (const xx of [-width / 2 + 0.27, width / 2 - 0.27])
       for (const zz of [-0.33, 0.33])
         box(s, 0.09, 0.28, 0.09, xx, 0.14, zz, m.wood);
-    const d = 1.1;
+    const halfX = Math.abs(Math.cos(rot)) * (width / 2 + 0.02) + Math.abs(Math.sin(rot)) * 0.55;
+    const halfZ = Math.abs(Math.sin(rot)) * (width / 2 + 0.02) + Math.abs(Math.cos(rot)) * 0.55;
     obstacles.push({
-      minX: x - 1.57,
-      maxX: x + 1.57,
-      minZ: z - d / 2,
-      maxZ: z + d / 2,
+      minX: x - halfX,
+      maxX: x + halfX,
+      minZ: z - halfZ,
+      maxZ: z + halfZ,
       minY: 0,
       maxY: 1.35,
     });
   }
-  function chair(g, x, y, z, rot = 0) {
+  function chair(g, x, y, z, rot = 0, seatMaterial = null) {
     const c = new THREE.Group();
     c.position.set(x, y, z);
     c.rotation.y = rot;
     g.add(c);
-    box(c, 0.56, 0.12, 0.58, 0, 0.48, 0, g === attic ? m.pillow : m.fabric);
+    box(c, 0.56, 0.12, 0.58, 0, 0.48, 0, seatMaterial ?? (g === attic ? m.pillow : m.fabric));
     box(c, 0.56, 0.55, 0.09, 0, 0.78, -0.25, m.wood);
     for (let a of [-0.22, 0.22])
       for (let b of [-0.22, 0.22])
@@ -455,158 +520,27 @@ export function buildVilla(scene, { textures = true } = {}) {
       for (let b of [-d / 2 + 0.15, d / 2 - 0.15])
         box(g, 0.09, 0.7, 0.09, x + a, y + 0.35, z + b, m.wood);
   }
-  // Ground floor and actual openings.
-  box(ground, 12, 0.2, 9, 6, -0.1, 4.5, m.tile);
-  windowFront(ground, 1.1, 6.8, 0);
-  vertical(ground, 0, 0, 9);
-  vertical(ground, 12, 0, 9, 0, true);
-  horizontal(ground, 9, 0, 5.4, 0, true);
-  horizontal(ground, 9, 6.7, 12, 0, true);
-  doorway(ground, 9, 5.4, 6.7);
-  vertical(ground, 7.6, 0, 3.9);
-  vertical(ground, 7.6, 5.45, 6.15);
-  box(ground, 0.18, 0.75, 1.55, 7.6, 2.825, 4.675, m.wall, true);
-  // Upper floor has a real stair opening.
-  box(upper, 0.85, 0.2, 9, 0.425, 3.1, 4.5, m.floor);
-  box(upper, 8.9, 0.2, 9, 7.55, 3.1, 4.5, m.floor);
-  box(upper, 2.25, 0.2, 3.5, 1.975, 3.1, 1.75, m.floor);
-  box(upper, 2.25, 0.2, 0.9, 1.975, 3.1, 8.55, m.floor);
-  box(upper, 0.85, 0.035, 9, 0.425, 2.99, 4.5, m.trim);
-  box(upper, 8.9, 0.035, 9, 7.55, 2.99, 4.5, m.trim);
-  box(upper, 2.25, 0.035, 3.5, 1.975, 2.99, 1.75, m.trim);
-  box(upper, 2.25, 0.035, 0.9, 1.975, 2.99, 8.55, m.trim);
-  windowFront(upper, 3.7, 10.8, 0, 3.2);
+  const groundModel = buildGround({
+    ground, upper, box, cyl, wall, horizontal, vertical, doorway,
+    sofa, chair, plant, materials: m, obstacles, cutWalls,
+  });
+  // The atrium now aligns with the two-storey glazing.
+  windowFront(upper, 1.1, 6.8, 0, 3.2, 0, 7.7);
+  windowFront(upper, 8.35, 11.25, 0, 3.2, 7.7, 12);
   vertical(upper, 0, 0, 9, 3.2);
   vertical(upper, 12, 0, 9, 3.2, true);
   horizontal(upper, 9, 0, 12, 3.2, true);
-  vertical(upper, 7.7, 0, 7.1, 3.2);
+  vertical(upper, 7.7, 0, 4.15, 3.2);
+  // The return flight opens into the hall here, so the old partition is removed.
+  box(upper, 0.16, 0.8, 1.25, 7.7, 6.0, 4.775, m.wall, true);
+  for (const z of [4.15, 5.4])
+    box(upper, 0.24, 2.4, 0.09, 7.7, 4.4, z, m.wood);
+  box(upper, 0.24, 0.1, 1.37, 7.7, 5.6, 4.775, m.wood);
+  box(upper, 1.1, 2.3, 0.07, 8.3, 4.35, 5.31, m.wood, true);
   horizontal(upper, 7.1, 3.1, 3.32, 3.2);
-  horizontal(upper, 7.1, 6.55, 9.6, 3.2);
   horizontal(upper, 7.1, 10.95, 12, 3.2);
   doorway(upper, 7.1, 5.3, 6.55, 3.2);
-  doorway(upper, 7.1, 9.6, 10.95, 3.2);
-  // Sixteen treads and continuous sloping handrails.
-  for (let i = 0; i < 16; i++) {
-    let z = 3.8 + ((i + 0.5) * 4.3) / 16,
-      y = ((i + 1) * 3.2) / 16;
-    box(ground, 1.7, 0.14, 4.3 / 16 + 0.02, 1.95, y - 0.07, z, m.wood);
-    for (const x of [1.07, 2.83])
-      box(ground, 0.05, 0.9, 0.05, x, y + 0.45, z, m.lightWood);
-  }
-  for (const x of [1.07, 2.83]) {
-    const rail = box(
-      ground,
-      0.07,
-      Math.hypot(4.3, 3.2),
-      0.07,
-      x,
-      2.5,
-      5.95,
-      m.wood,
-    );
-    rail.rotation.x = Math.atan2(4.3, 3.2);
-    obstacles.push({
-      minX: x - 0.06,
-      maxX: x + 0.06,
-      minZ: 3.8,
-      maxZ: 8.05,
-      minY: 0,
-      maxY: 4.3,
-    });
-  }
-  for (let z = 3.6; z < 8.05; z += 0.3)
-    box(upper, 0.055, 1, 0.055, 3.08, 3.7, z, m.wood);
-  box(upper, 0.08, 0.08, 4.55, 3.08, 4.2, 5.8, m.wood);
-  obstacles.push({
-    minX: 3.02,
-    maxX: 3.14,
-    minZ: 3.5,
-    maxZ: 8.05,
-    minY: 3.2,
-    maxY: 4.25,
-  });
-  // Living room.
-  box(ground, 4.8, 0.025, 4, 4.5, 0.013, 2.85, m.rug);
-  sofa(ground, 4.35, 1.45);
-  sofa(ground, 4.35, 4.6, Math.PI);
-  table(ground, 4.3, 0, 2.65, 1.6, 0.85);
-  box(ground, 0.48, 0.04, 0.3, 4.02, 0.86, 2.65, m.pillow);
-  box(ground, 0.43, 0.025, 0.28, 4.02, 0.89, 2.65, m.white);
-  cyl(ground, 0.1, 0.13, 4.6, 0.9, 2.65, m.pot);
-  box(ground, 0.1, 1.35, 2.3, 7.42, 1.65, 2, m.black);
-  box(ground, 0.025, 1.16, 2.08, 7.36, 1.65, 2, m.screen);
-  box(ground, 0.55, 0.48, 2.85, 7.17, 0.34, 2, m.wood, true);
-  box(ground, 0.06, 2.45, 2.45, 0.12, 1.225, 1.7, m.lightWood, true);
-  for (const z of [0.45, 2.95])
-    box(ground, 0.4, 2.45, 0.06, 0.3, 1.225, z, m.wood);
-  for (let y of [0.5, 1, 1.5, 2, 2.45]) {
-    box(ground, 0.4, 0.07, 2.5, 0.3, y, 1.7, m.wood);
-    for (let z = 0.65; z < 2.8; z += 0.45) {
-      const toyMaterial = [m.pillow, m.pot, m.white, m.dark][
-        Math.round(z * 10) % 4
-      ];
-      box(
-        ground,
-        0.16,
-        0.16,
-        0.27,
-        0.34,
-        y + 0.12,
-        z,
-        toyMaterial,
-        false,
-        true,
-      );
-      box(ground, 0.12, 0.07, 0.14, 0.36, y + 0.23, z, toyMaterial);
-      for (const zz of [-0.085, 0.085])
-        cyl(ground, 0.04, 0.03, 0.43, y + 0.07, z + zz, m.black).rotation.z =
-          Math.PI / 2;
-    }
-  }
-  plant(ground, 6.7, 0, 0.6);
-  plant(ground, 0.6, 0, 8.3);
-  // Kitchen, worktops and glazing.
-  for (let i = 0; i < 5; i++) {
-    let x = 8.2 + i * 0.75;
-    box(ground, 0.73, 0.83, 0.66, x, 0.415, 0.5, m.lightWood, true);
-    box(ground, 0.73, 0.85, 0.38, x, 2.12, 0.3, m.wood);
-    box(ground, 0.36, 0.025, 0.03, x, 2.1, 0.51, m.metal);
-    box(ground, 0.22, 0.025, 0.04, x, 0.7, 0.85, m.metal);
-  }
-  box(ground, 3.75, 0.09, 0.76, 9.7, 0.875, 0.52, m.white, true);
-  box(ground, 1.0, 0.02, 0.45, 9.35, 0.93, 0.5, m.metal);
-  box(ground, 0.7, 0.02, 0.43, 10.7, 0.94, 0.5, m.black);
-  cyl(ground, 0.025, 0.35, 9.3, 1.1, 0.22, m.metal);
-  box(ground, 0.2, 0.025, 0.025, 9.38, 1.28, 0.22, m.metal);
-  for (const x of [10.52, 10.86])
-    for (const z of [0.4, 0.65]) cyl(ground, 0.09, 0.016, x, 0.963, z, m.metal);
-  box(ground, 0.83, 2.2, 0.75, 11.4, 1.1, 1.55, m.white, true);
-  box(ground, 0.025, 0.4, 0.025, 11.05, 1.55, 1.96, m.metal);
-  table(ground, 9.55, 0, 6.5, 2.4, 1.1);
-  for (const x of [8.75, 9.6, 10.45]) {
-    chair(ground, x, 0, 5.62);
-    chair(ground, x, 0, 7.38, Math.PI);
-  }
-  cyl(ground, 0.22, 0.14, 9.55, 0.91, 6.5, m.pot);
-  for (const x of [8.9, 10.3]) {
-    cyl(ground, 0.19, 0.018, x, 0.85, 6.5, m.white);
-    cyl(ground, 0.065, 0.12, x, 0.91, 6.17, m.glass);
-  }
-  const diningLamp = new THREE.Group();
-  ground.add(diningLamp);
-  box(diningLamp, 0.035, 0.6, 0.035, 9.55, 2.9, 6.5, m.black);
-  box(diningLamp, 1.6, 0.12, 0.32, 9.55, 2.57, 6.5, m.dark, false, true);
-  box(
-    diningLamp,
-    1.45,
-    0.025,
-    0.25,
-    9.55,
-    2.5,
-    6.5,
-    mat("#fff8dc", 0.6, { emissive: "#ffe2a3", emissiveIntensity: 0.5 }),
-  );
-  plant(ground, 11.35, 0, 8.3, 0.25);
+  // The wall-side stair shaft replaces the former rear doorway here.
   // Upstairs bedroom and shared sitting room.
   box(upper, 2.25, 0.3, 2.8, 9.85, 3.55, 2.4, m.wood, true);
   box(upper, 2.15, 0.24, 2.7, 9.85, 3.82, 2.4, m.fabric, false, true);
@@ -620,7 +554,7 @@ export function buildVilla(scene, { textures = true } = {}) {
     box(upper, 0.55, 0.55, 0.55, x, 3.48, 1.6, m.lightWood, true);
     cyl(upper, 0.14, 0.25, x, 3.96, 1.6, m.white);
   }
-  plant(upper, 11.3, 3.2, 5.9);
+  plant(upper, 10.4, 3.2, 5.0);
   box(upper, 0.55, 2.35, 1.65, 11.6, 4.375, 4.5, m.lightWood, true);
   for (const z of [4.13, 4.87])
     box(upper, 0.025, 0.35, 0.025, 11.3, 4.3, z, m.metal);
@@ -628,11 +562,9 @@ export function buildVilla(scene, { textures = true } = {}) {
   box(upper, 0.03, 0.69, 1.22, 7.87, 5.0, 3.2, m.white);
   box(upper, 0.04, 0.35, 0.44, 7.9, 4.94, 3.0, m.pillow);
   box(upper, 0.05, 0.44, 0.28, 7.92, 5.08, 3.4, m.pot);
-  table(upper, 5.35, 3.2, 3.1, 1.4, 1.1);
-  chair(upper, 4.25, 3.2, 3.1, -Math.PI / 2);
-  chair(upper, 6.4, 3.2, 3.1, Math.PI / 2);
-  box(upper, 2.8, 0.75, 0.45, 5.4, 3.575, 0.35, m.lightWood, true);
-  plant(upper, 3.65, 3.2, 0.7);
+  buildUpperCommon({
+    upper, ceiling, box, cyl, chair, table, plant, materials: m, obstacles,
+  });
   const { roof, envelope } = buildAttic({
     attic,
     upper,
@@ -649,7 +581,7 @@ export function buildVilla(scene, { textures = true } = {}) {
   ])
     cyl(ceiling, 0.24, 0.07, x, 6.13, z, m.white);
   // A quiet, warm exterior base.
-  const base = box(root, 14, 0.22, 11, 6, -0.35, 4.5, mat("#bbb8a9"));
+  const base = box(root, 19.3, 0.22, 19.5, 6.65, -0.35, 7.75, mat("#c0c5bf"));
   base.castShadow = false;
   const pad = box(scene, 200, 0.1, 200, 6, -0.53, 4.5, mat("#dfe8e5"));
   pad.castShadow = false;
@@ -666,7 +598,7 @@ export function buildVilla(scene, { textures = true } = {}) {
         parent && parent !== group;
         parent = parent.parent
       ) {
-        if (parent === ceiling || parent === roof || parent === envelope)
+        if (parent === ceiling || parent === roof || parent === envelope || parent === groundModel.canopy)
           return;
       }
       const material = object.material;
@@ -729,6 +661,7 @@ export function buildVilla(scene, { textures = true } = {}) {
     upper.position.y = !roaming && view === "all" ? 2.3 : 0;
     attic.position.y = !roaming && view === "all" ? 4.6 : 0;
     ceiling.visible = roaming;
+    groundModel.canopy.visible = roaming || view === "all";
     setRoofVisible(roaming || view === "all");
     for (const w of cutWalls) {
       w.mesh.scale.y = roaming ? 1 : 0.25;
@@ -746,5 +679,6 @@ export function buildVilla(scene, { textures = true } = {}) {
     setView,
     setRoofVisible,
     materials: m,
+    groundModel,
   };
 }

@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import * as THREE from "three";
 import { buildVilla, rooms } from "../src/world.js";
-import { canStand, movePlayer, roofHeight } from "../src/navigation.js";
+import { canStand, floorHeight, movePlayer, roofHeight, UPPER_ATRIUM, STAIR, STAIR_HOLE } from "../src/navigation.js";
+import { upperSlabRectangles } from "../src/upper.js";
 
 const scene = new THREE.Scene();
 const villa = buildVilla(scene, { textures: false });
@@ -19,39 +20,73 @@ test("all room arrival points are clear of real scene colliders", () => {
   }
 });
 
+test("second-floor slab excludes the atrium and stair opening exactly", () => {
+  const slabs = upperSlabRectangles();
+  const area = slabs.reduce((sum, slab) => sum + slab.width * slab.depth, 0);
+  const holeArea = (h) => (h.maxX - h.minX) * (h.maxZ - h.minZ);
+  near(area, 108 - holeArea(UPPER_ATRIUM) - holeArea(STAIR_HOLE));
+  for (const slab of slabs) {
+    for (const hole of [UPPER_ATRIUM, STAIR_HOLE])
+      assert.equal(slab.x > hole.minX && slab.x < hole.maxX && slab.z > hole.minZ && slab.z < hole.maxZ, false);
+  }
+});
+
+test("atrium has no upstairs surface and its balustrade stops a walking player", () => {
+  assert.equal(floorHeight(3.8, 1.2, 3.2), null);
+  assert.equal(canStand(3.8, 3.2, 1.2, villa.obstacles), false);
+  near(floorHeight(3.8, 1.2, 0), 0);
+  const stopped = movePlayer({ x: 3.5, y: 3.2, z: 2.95 }, 0, -3, villa.obstacles);
+  assert.ok(stopped.z > UPPER_ATRIUM.maxZ + 0.22);
+  near(stopped.y, 3.2);
+});
+
+test("upper hall connects the gallery, long table and bedroom side doorway", () => {
+  let p = { x: 7.75, y: 3.2, z: 8.25 };
+  p = movePlayer(p, -0.4, 0, villa.obstacles);
+  p = movePlayer(p, 0, 5.6 - p.z, villa.obstacles);
+  for (const [x, z] of [[7.35, 5.6], [7.35, 4.75], [9.1, 4.75], [9.1, 4.95], [9.1, 4.75], [7.35, 4.75], [7.35, 3.0], [3.6, 3.0], [3.6, 2.95]]) {
+    p = movePlayer(p, x - p.x, z - p.z, villa.obstacles);
+    near(p.x, x);
+    near(p.z, z);
+    near(p.y, 3.2);
+  }
+});
+
 test("wall and furniture colliders stay within the house footprint", () => {
   for (const box of villa.obstacles) {
     assert.ok(
-      box.minX >= -0.1 &&
-        box.maxX <= 12.1 &&
-        box.minZ >= -0.1 &&
-        box.maxZ <= 9.1,
+      box.minX >= -4.6 &&
+        box.maxX <= 15.4 &&
+        box.minZ >= -1.25 &&
+        box.maxZ <= 16.6,
       JSON.stringify(box),
     );
   }
 });
 
-test("actual stairs connect both floors and the landing without wall clipping", () => {
-  let p = { x: 1.95, y: 0, z: 3.45 };
-  p = movePlayer(p, 0, 5.1, villa.obstacles);
-  near(p.z, 8.55);
-  near(p.y, 3.2);
-  p = movePlayer(p, 3.85, 0, villa.obstacles);
-  near(p.x, 5.8);
-  p = movePlayer(p, -3.85, 0, villa.obstacles);
-  p = movePlayer(p, 0, -5.1, villa.obstacles);
-  near(p.z, 3.45);
-  near(p.y, 0);
+test("wall-side turning stair connects +X ascent to +Y upper arrival in both directions", () => {
+  let p = { x: 11.2, y: 0, z: 5.05 };
+  for (const [x, y, z] of [[11.2, 1.6, 8.25], [7.75, 3.2, 8.25],
+    [11.2, 1.6, 8.25], [11.2, 0, 5.05]]) {
+    p = movePlayer(p, x - p.x, z - p.z, villa.obstacles);
+    near(p.x, x); near(p.z, z); near(p.y, y);
+  }
 });
 
 test("living room has a continuous walking route to the upstairs bedroom", () => {
-  let p = { x: 6.4, y: 0, z: 3.1 };
+  let p = { x: 8.3, y: 0, z: 4.5 };
   for (const target of [
-    { x: 6.4, y: 0, z: 3.45 },
-    { x: 1.95, y: 0, z: 3.45 },
-    { x: 1.95, y: 3.2, z: 8.5 },
-    { x: 10.5, y: 3.2, z: 8.5 },
-    { x: 10.5, y: 3.2, z: 5.6 },
+    { x: 8.3, y: 0, z: 5.8 },
+    { x: 10.1, y: 0, z: 5.8 },
+    { x: 10.1, y: 0, z: 5.05 },
+    { x: 11.2, y: 0, z: 5.05 },
+    { x: 11.2, y: 1.6, z: 8.25 },
+    { x: 7.75, y: 3.2, z: 8.25 },
+    { x: 7.35, y: 3.2, z: 8.25 },
+    { x: 7.35, y: 3.2, z: 5.6 },
+    { x: 7.35, y: 3.2, z: 4.75 },
+    { x: 9.1, y: 3.2, z: 4.75 },
+    { x: 9.1, y: 3.2, z: 4.95 },
   ]) {
     p = movePlayer(p, target.x - p.x, target.z - p.z, villa.obstacles);
     near(p.x, target.x);
@@ -61,23 +96,27 @@ test("living room has a continuous walking route to the upstairs bedroom", () =>
 });
 
 test("kitchen and bedroom doorways can be crossed in either direction", () => {
-  let p = movePlayer({ x: 6.3, y: 0, z: 4.85 }, 2.2, 0, villa.obstacles);
-  near(p.x, 8.5);
-  p = movePlayer(p, -2.2, 0, villa.obstacles);
-  near(p.x, 6.3);
-  p = movePlayer({ x: 10.5, y: 3.2, z: 8.3 }, 0, -2.7, villa.obstacles);
-  near(p.z, 5.6);
-  p = movePlayer(p, 0, 2.7, villa.obstacles);
-  near(p.z, 8.3);
+  let p = movePlayer({ x: 11.3, y: 0, z: 4.5 }, 2.1, 0, villa.obstacles);
+  near(p.x, 13.4);
+  p = movePlayer(p, -2.1, 0, villa.obstacles);
+  near(p.x, 11.3);
+  p = movePlayer({ x: 7.35, y: 3.2, z: 4.75 }, 1.75, 0, villa.obstacles);
+  near(p.x, 9.1);
+  p = movePlayer(p, 0, 0.2, villa.obstacles);
+  near(p.z, 4.95);
+  p = movePlayer(p, 0, -0.2, villa.obstacles);
+  near(p.z, 4.75);
 });
 
 test("wall, window and sofa block the real player footprint", () => {
-  const wall = movePlayer({ x: 6.3, y: 0, z: 3 }, 3, 0, villa.obstacles);
-  assert.ok(wall.x < 7.4);
-  const sofa = movePlayer({ x: 4.3, y: 0, z: 2.8 }, 0, -2, villa.obstacles);
-  assert.ok(sofa.z > 2);
-  const window = movePlayer({ x: 5, y: 0, z: 0.7 }, 0, -2, villa.obstacles);
-  assert.ok(window.z >= 0.3);
+  const wall = movePlayer({ x: 11.3, y: 0, z: 6 }, 3, 0, villa.obstacles);
+  assert.ok(wall.x < 11.8);
+  const sofa = movePlayer({ x: 8.5, y: 0, z: 5.4 }, 0, 2, villa.obstacles);
+  assert.ok(sofa.z < 6);
+  const rotated = movePlayer({ x: 8.3, y: 0, z: 3.8 }, 2, 0, villa.obstacles);
+  assert.ok(rotated.x < 8.6);
+  const window = movePlayer({ x: 6, y: 0, z: 0.7 }, 0, -2, villa.obstacles);
+  assert.ok(window.z > -0.7);
 });
 
 test("floor visibility removes overlap in isolated and top views", () => {
@@ -105,9 +144,12 @@ test("floor visibility removes overlap in isolated and top views", () => {
 });
 
 test("continuous route connects all three floors and returns through both flights", () => {
-  let p = { x: 1.95, y: 0, z: 3.45 };
+  let p = { x: 11.2, y: 0, z: 5.05 };
   const route = [
-    [1.95, 3.2, 8.6],
+    [11.2, 1.6, 8.25],
+    [7.75, 3.2, 8.25],
+    [6.3, 3.2, 8.25],
+    [6.3, 3.2, 8.6],
     [4.3, 3.2, 8.6],
     [4.3, 6.4, 3.1],
     [3.25, 6.4, 3.1],
@@ -123,8 +165,11 @@ test("continuous route connects all three floors and returns through both flight
     [5.7, 6.4, 3.1],
     [4.3, 6.4, 3.1],
     [4.3, 3.2, 8.6],
-    [1.95, 3.2, 8.6],
-    [1.95, 0, 3.45],
+    [6.3, 3.2, 8.6],
+    [6.3, 3.2, 8.25],
+    [7.75, 3.2, 8.25],
+    [11.2, 1.6, 8.25],
+    [11.2, 0, 5.05],
   ];
   for (const [x, y, z] of route) {
     p = movePlayer(p, x - p.x, z - p.z, villa.obstacles);

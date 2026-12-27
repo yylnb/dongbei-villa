@@ -10,7 +10,11 @@ import {
   Settings2,
   ArrowLeft,
   MousePointer2,
+  Crosshair,
 } from "lucide";
+import { createCoordinates } from "./coordinates.js";
+import { GROUND_OUTLINE, MAIN_OUTLINE, GROUND_LAYOUT, GROUND_INFILL } from "./layout.js";
+import { STAIR, STAIR_RETURN, STAIR_LANDING, STAIR_HOLE } from "./navigation.js";
 const $ = (s) => document.querySelector(s);
 const viewport = $("#viewport"),
   scene = new THREE.Scene();
@@ -51,6 +55,9 @@ scene.add(sun);
 for (const [x, y, z] of [
   [4, 2.8, 3],
   [10, 2.7, 4],
+  [13.5, 2.7, 4.3],
+  [2.2, 2.6, 7.45],
+  [0.5, 2.6, 13],
   [6, 5.8, 4],
   [10, 5.8, 5],
   [6, 9.4, 2.5],
@@ -62,6 +69,7 @@ for (const [x, y, z] of [
   scene.add(light);
 }
 const villa = buildVilla(scene);
+const coordinates = createCoordinates(scene);
 $("#loading-progress").value = 85;
 const orbit = new OrbitControls(camera, renderer.domElement);
 orbit.enableDamping = true;
@@ -135,6 +143,7 @@ createIcons({
     Settings2,
     ArrowLeft,
     MousePointer2,
+    Crosshair,
   },
   attrs: { "stroke-width": 1.6 },
 });
@@ -154,15 +163,45 @@ const labels = rooms.map((room) => {
 const floorViews = ["ground", "upper", "attic"];
 const floorNames = ["一层", "二层", "三层"];
 const floorPlans = [
-  "M76 8V43 M76 57V64 M8 71H55 M68 71H93 M106 71H116 M18 43V81 M32 43V81",
-  "M77 8V71 M36 72H55 M67 72H94 M106 72H116 M16 40V81H36V40",
+  "",
+  "M10 10H77V29H10Z M77 8V45 M77 56V71 M36 72H55 M67 72H94 M106 72H116 M16 40V81H36V40",
   "M38 42V83H55V42 M40 42H53 M17 22H33V38H17Z M56 11H69V31H56Z M73 11H83V31H73Z",
 ];
+function miniPoint(x, z, level) {
+  return level === 0 ? [113 - z * 6.2, 20 + x * 5.1] : [8 + x * 9, 8 + z * 9];
+}
+function miniPath(points, level, closed = false) {
+  return points.map(([x, z], i) => `${i ? "L" : "M"}${miniPoint(x, z, level).join(" ")}`).join(" ") + (closed ? "Z" : "");
+}
+function miniRect(rect, level) {
+  return miniPath([[rect.minX, rect.minZ], [rect.maxX, rect.minZ], [rect.maxX, rect.maxZ], [rect.minX, rect.maxZ]], level, true);
+}
+floorPlans[0] = [
+  ...GROUND_INFILL.map((area) => miniRect(area, 0)),
+  ...[5.4, 9.5].map((z) => miniPath([[-2, z], [4, z]], 0)),
+  ...[[5.4, 6.85], [8.05, 12.4], [13.6, 16.5]].map(([a, b]) => miniPath([[4, a], [4, b]], 0)),
+  miniPath([[12, 0], [12, 0.6]], 0),
+  miniPath([[12, 1.8], [12, 3.2]], 0),
+  miniRect(STAIR, 0),
+  miniRect(STAIR_RETURN, 0),
+  miniRect(STAIR_LANDING, 0),
+  miniRect({ minX: GROUND_LAYOUT.mahjong.x - GROUND_LAYOUT.mahjong.size / 2,
+    maxX: GROUND_LAYOUT.mahjong.x + GROUND_LAYOUT.mahjong.size / 2,
+    minZ: GROUND_LAYOUT.mahjong.z - GROUND_LAYOUT.mahjong.size / 2,
+    maxZ: GROUND_LAYOUT.mahjong.z + GROUND_LAYOUT.mahjong.size / 2 }, 0),
+].join(" ");
+floorPlans[1] = "M10 10H77V29H10Z M77 8V45 M36 72H38 M56 72H67 M106 72H116 " + miniRect(STAIR_HOLE, 1);
 function updateMini(level) {
+  level = Math.max(0, Math.min(2, level));
+  $("#mini-outline").setAttribute("d", miniPath(level === 0 ? GROUND_OUTLINE : MAIN_OUTLINE, level, true));
   $("#mini-walls").setAttribute(
     "d",
     floorPlans[Math.max(0, Math.min(2, level))],
   );
+  const p = mode === "walk" ? walker.position.toArray() : selected.point;
+  const [cx, cy] = miniPoint(p[0], p[2], level);
+  $("#mini-dot").setAttribute("cx", String(cx));
+  $("#mini-dot").setAttribute("cy", String(cy));
 }
 $(".panel-heading span").textContent =
   String(rooms.length).padStart(2, "0") + " SPACES";
@@ -219,6 +258,18 @@ function updateUI() {
   $("#roof-toggle").setAttribute("aria-pressed", String(villa.roof.visible));
   $("#roof-toggle").disabled =
     mode === "walk" || !["all", "attic"].includes(view);
+  $("#coordinates-toggle").setAttribute(
+    "aria-pressed",
+    String(coordinates.group.visible),
+  );
+  $("#coordinates-toggle").setAttribute(
+    "aria-label",
+    coordinates.group.visible ? "隐藏三维坐标" : "显示三维坐标",
+  );
+  $("#coordinates-toggle").title = coordinates.group.visible
+    ? "隐藏三维坐标"
+    : "显示三维坐标";
+  $("#coordinate-readout").hidden = !coordinates.group.visible;
 }
 function moveCamera(position, target) {
   const center = new THREE.Vector3(...target);
@@ -255,6 +306,7 @@ function overview(next = "all") {
   avatar.visible = false;
   orbit.enabled = true;
   camera.fov = 45;
+  camera.up.set(...(view === "top" ? topFloor === "ground" ? [-1, 0, 0] : [0, 0, -1] : [0, 1, 0]));
   camera.updateProjectionMatrix();
   villa.setView(view === "top" ? topFloor : view);
   orbit.enableRotate = view !== "top";
@@ -264,11 +316,11 @@ function overview(next = "all") {
     Math.max(0, floorViews.indexOf(view === "top" ? topFloor : view)) * 3.2;
   const p =
     view === "top"
-      ? [6, 20 + y, 4.51]
+      ? [topFloor === "ground" ? 6.65 : 6, 29 + y, topFloor === "ground" ? 7.76 : 4.51]
       : view === "all"
-        ? [24, 23, 27]
-        : [20, 15 + y, 22];
-  const t = [6, view === "all" ? 6.6 : y + 1, 4.5];
+        ? [29, 25, -24]
+        : view === "ground" ? [26, 23, -13] : [20, 15 + y, 22];
+  const t = [view === "ground" || view === "all" || (view === "top" && topFloor === "ground") ? 6.65 : 6, view === "all" ? 6.6 : y + 1, view === "ground" || (view === "top" && topFloor === "ground") ? 7.75 : 4.5];
   if (wasWalking) {
     camera.position
       .fromArray(p)
@@ -296,11 +348,12 @@ function focusRoom(room) {
   orbit.enableRotate = true;
   orbit.mouseButtons.LEFT = THREE.MOUSE.ROTATE;
   camera.fov = 45;
+  camera.up.set(0, 1, 0);
   camera.updateProjectionMatrix();
   villa.setView(view);
   const y = room.floor * 3.2;
   moveCamera(
-    [room.point[0] + 3.6, y + 6.2, room.point[2] + 5],
+    [room.point[0] + 3.6, y + 6.2, room.point[2] + (room.floor === 0 ? -5 : 5)],
     [room.label[0], y + 1, room.label[2]],
   );
   updateUI();
@@ -318,6 +371,7 @@ function enterRoom(room = selected) {
       orbit.enabled = false;
       villa.setView("all", true);
       camera.fov = 65;
+      camera.up.set(0, 1, 0);
       camera.updateProjectionMatrix();
       walker.enter(room);
       $("#room-panel").classList.add("closed");
@@ -372,6 +426,77 @@ $("#roof-toggle").onclick = () => {
   villa.setRoofVisible(!villa.roof.visible);
   updateUI();
 };
+$("#coordinates-toggle").onclick = () => {
+  coordinates.setVisible(!coordinates.group.visible);
+  updateUI();
+};
+const coordinateRay = new THREE.Raycaster();
+const coordinatePointer = new THREE.Vector2();
+let coordinateHit = null;
+let coordinatePointerStart = null;
+function inspectCoordinate(event) {
+  if (!coordinates.group.visible) return null;
+  const rect = renderer.domElement.getBoundingClientRect();
+  coordinatePointer.set(
+    ((event.clientX - rect.left) / rect.width) * 2 - 1,
+    -((event.clientY - rect.top) / rect.height) * 2 + 1,
+  );
+  coordinateRay.setFromCamera(coordinatePointer, camera);
+  const hits = coordinateRay.intersectObjects(villa.root.children, true);
+  coordinateHit =
+    hits.find((hit) => {
+      let object = hit.object;
+      while (object && object !== villa.root) {
+        if (!object.visible) return false;
+        object = object.parent;
+      }
+      return object === villa.root && villa.root.visible;
+    }) ?? null;
+  if (!coordinateHit) {
+    $("#coordinate-value").textContent = "移动到模型表面查看坐标";
+    return null;
+  }
+  const floorRoot = (object) => {
+    let current = object;
+    while (current.parent && current.parent !== villa.root)
+      current = current.parent;
+    return current;
+  };
+  const displayOffset =
+    mode === "overview" && view === "all"
+      ? floorRoot(coordinateHit.object) === villa.upper
+        ? 2.3
+        : floorRoot(coordinateHit.object) === villa.attic
+          ? 4.6
+          : 0
+      : 0;
+  const x = coordinateHit.point.z;
+  const y = 12 - coordinateHit.point.x;
+  const z = coordinateHit.point.y - displayOffset;
+  $("#coordinate-value").textContent =
+    `X ${x.toFixed(1)} m  ·  Y ${y.toFixed(1)} m  ·  Z ${z.toFixed(1)} m`;
+  return coordinateHit;
+}
+renderer.domElement.addEventListener("pointermove", (event) => {
+  if (coordinates.group.visible) inspectCoordinate(event);
+});
+renderer.domElement.addEventListener("pointerdown", (event) => {
+  if (coordinates.group.visible)
+    coordinatePointerStart = [event.clientX, event.clientY];
+});
+renderer.domElement.addEventListener("pointerup", (event) => {
+  if (!coordinates.group.visible || !coordinatePointerStart) return;
+  const moved = Math.hypot(
+    event.clientX - coordinatePointerStart[0],
+    event.clientY - coordinatePointerStart[1],
+  );
+  coordinatePointerStart = null;
+  if (moved > 6) return;
+  const hit = inspectCoordinate(event);
+  if (!hit) return;
+  coordinates.marker.position.copy(hit.point);
+  coordinates.marker.visible = true;
+});
 function quality(value) {
   const ratio =
     value === "low"
@@ -499,8 +624,6 @@ function animate() {
             : "一至二层楼梯";
       $("#location").textContent = floor;
       updateMini(level);
-      $("#mini-dot").setAttribute("cx", String(8 + walker.position.x * 9));
-      $("#mini-dot").setAttribute("cy", String(8 + walker.position.z * 9));
     }
   } else {
     if (transition) {
@@ -542,11 +665,16 @@ animate();
 // Development-only inspection makes browser checks exercise the real scene.
 if (import.meta.env.DEV)
   window.__villa = {
+    THREE,
     camera,
     walker,
     villa,
+    coordinates,
     renderer,
     rooms,
+    get coordinateHit() {
+      return coordinateHit;
+    },
     get state() {
       return {
         mode,

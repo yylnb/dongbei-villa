@@ -78,7 +78,7 @@ export class Walker {
       room.point[0] - room.look[0],
       room.point[2] - room.look[2],
     );
-    this.pitch = 0;
+    this.pitch = clamp(room.pitch ?? 0, -1.1, 1.1);
     this.update(0);
   }
   exit() {

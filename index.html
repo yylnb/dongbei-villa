@@ -34,6 +34,15 @@
     </nav>
     <div class="toolbar ui">
       <button
+        id="coordinates-toggle"
+        class="tool icon-tool"
+        title="显示三维坐标"
+        aria-label="显示三维坐标"
+        aria-pressed="false"
+      >
+        <i data-lucide="crosshair"></i>
+      </button>
+      <button
         id="rooms-toggle"
         class="tool icon-tool"
         title="房间导航"
@@ -72,6 +81,10 @@
           </select>
         </div>
       </details>
+    </div>
+    <div id="coordinate-readout" class="coordinate-readout ui" aria-live="polite" hidden>
+ <span class="coordinate-origin">原点在前侧右角 · X 向里 · Y 向左 · Z 向上 · m</span>
+      <span id="coordinate-value">移动到模型上查看坐标 · 点击固定位置</span>
     </div>
     <aside id="room-panel" class="room-panel ui" aria-label="房间导航">
       <div class="panel-heading">
@@ -119,7 +132,7 @@
         <span>YOU ARE HERE</span><span id="location">总览</span>
       </div>
       <svg viewBox="0 0 124 97" role="img" aria-label="当前行走位置">
-        <rect class="outline" x="8" y="8" width="108" height="81" rx="2" />
+        <path id="mini-outline" class="outline" d="M8 8H116V89H8Z" />
         <path
           id="mini-walls"
           d="M76 8V43 M76 57V64 M77 8V71 M8 71H55 M68 71H93 M106 71H116 M18 43V81 M32 43V81"

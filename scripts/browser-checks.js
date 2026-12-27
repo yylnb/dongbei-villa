@@ -50,6 +50,68 @@ async (page) => {
     state.colors > 50 && state.triangles > 1000,
     state,
   );
+  check(
+    "coordinate system starts hidden",
+    await page.locator("#coordinates-toggle").getAttribute("aria-pressed") ===
+      "false" &&
+      (await page.locator("#coordinate-readout").isHidden()),
+  );
+  await page.locator("#coordinates-toggle").click();
+  check(
+    "coordinate toggle reveals axes and readout",
+    await page.locator("#coordinates-toggle").getAttribute("aria-pressed") ===
+      "true" &&
+      (await page.locator("#coordinate-readout").isVisible()) &&
+      (await page.evaluate(() => window.__villa.coordinates.group.visible)),
+  );
+  const coordinatePoint = await page.evaluate(() => {
+    const { THREE, camera, renderer, villa } = window.__villa;
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    const rect = renderer.domElement.getBoundingClientRect();
+    camera.updateMatrixWorld();
+    for (let y = 0.18; y < 0.84; y += 0.04) {
+      for (let x = 0.18; x < 0.84; x += 0.04) {
+        pointer.set(x * 2 - 1, 1 - y * 2);
+        raycaster.setFromCamera(pointer, camera);
+        if (raycaster.intersectObjects(villa.root.children, true).length)
+          return { x: rect.left + rect.width * x, y: rect.top + rect.height * y };
+      }
+    }
+    return null;
+  });
+  check("coordinate inspection finds a visible model surface", !!coordinatePoint);
+  await page.mouse.move(coordinatePoint.x, coordinatePoint.y);
+  check(
+    "coordinate readout reports metric XYZ values",
+    /^X -?\d+\.\d m  ·  Y -?\d+\.\d m  ·  Z -?\d+\.\d m$/.test(
+      await page.locator("#coordinate-value").textContent(),
+    ),
+  );
+  check(
+    "coordinate inspection selects a visible surface",
+    await page.evaluate(() => {
+      let object = window.__villa.coordinateHit?.object;
+      while (object && object !== window.__villa.villa.root) {
+        if (!object.visible) return false;
+        object = object.parent;
+      }
+      return object === window.__villa.villa.root;
+    }),
+  );
+  await page.mouse.click(coordinatePoint.x, coordinatePoint.y);
+  check(
+    "coordinate pin marks a selected surface",
+    await page.evaluate(() => window.__villa.coordinates.marker.visible),
+  );
+  await page.locator("#coordinates-toggle").click();
+  check(
+    "coordinate toggle hides axes and readout",
+    await page.locator("#coordinates-toggle").getAttribute("aria-pressed") ===
+      "false" &&
+      (await page.locator("#coordinate-readout").isHidden()) &&
+      !(await page.evaluate(() => window.__villa.coordinates.group.visible)),
+  );
   await page.screenshot({ path: "output/playwright/desktop-overview.png" });
   for (const [name, view] of [
     ["一层", "ground"],
@@ -115,7 +177,13 @@ async (page) => {
     "dining",
     "kitchen",
     "stairs",
+    "entrance",
+    "mahjong",
+    "ground-bedroom-a",
+    "ground-bedroom-b",
     "landing",
+    "upper-study",
+    "atrium",
     "bedroom",
     "attic-landing",
     "attic-double",
@@ -194,36 +262,36 @@ async (page) => {
   await page.locator('[data-room="stairs"]').click();
   await page.locator("#enter").click();
   await page.waitForFunction(() => window.__villa.state.mode === "walk");
-  await page.keyboard.down("Shift");
-  await page.keyboard.down("w");
-  await page.waitForFunction(
-    () => window.__villa.walker.position.y >= 3.19,
-    null,
-    { timeout: 15000 },
-  );
-  await page.waitForTimeout(140);
-  await page.keyboard.up("w");
-  await page.keyboard.up("Shift");
+  const drive = async (axis, target, yaw) => {
+    const increasing = await page.evaluate(({ axis, target, yaw }) => {
+      window.__villa.walker.yaw = yaw;
+      return target > window.__villa.walker.position[axis];
+    }, { axis, target, yaw });
+    await page.keyboard.down("w");
+    try {
+      await page.waitForFunction(({ axis, target, increasing }) => increasing
+        ? window.__villa.walker.position[axis] >= target
+        : window.__villa.walker.position[axis] <= target,
+      { axis, target, increasing }, { timeout: 15000 });
+    } finally { await page.keyboard.up("w"); }
+  };
+  await drive("z", 8.25, Math.PI);
+  check("keyboard ascent reaches half landing", Math.abs((await inspect()).position[1] - 1.6) < 0.01);
+  await page.screenshot({ path: "output/playwright/stairs-half-landing.png" });
+  await drive("x", 7.75, Math.PI / 2);
   state = await inspect();
   check(
     "keyboard ascent reaches upper floor",
-    state.position[1] > 3.19 && state.position[2] >= 8.1,
+    state.position[1] > 3.19 && state.position[0] < 8 && Math.abs(state.yaw - Math.PI / 2) < 0.01,
     state,
   );
-  await page.evaluate(() => {
-    window.__villa.walker.yaw = -Math.PI / 2;
-  });
   await page.waitForTimeout(150);
   state = await inspect();
   check("upper landing side view contains visible geometry", state.colors > 25);
   await page.screenshot({ path: "output/playwright/stairs-top.png" });
-  await page.keyboard.down("w");
-  await page.waitForFunction(
-    () => window.__villa.walker.position.x >= 4.28,
-    null,
-    { timeout: 8000 },
-  );
-  await page.keyboard.up("w");
+  await drive("x", 6.3, Math.PI / 2);
+  await drive("z", 8.6, Math.PI);
+  await drive("x", 4.3, Math.PI / 2);
   await page.evaluate(() => {
     window.__villa.walker.yaw = 0;
   });
@@ -266,28 +334,10 @@ async (page) => {
     "keyboard second descent returns to second floor",
     (await inspect()).position[1] < 3.21,
   );
-  await page.evaluate(() => {
-    window.__villa.walker.yaw = Math.PI / 2;
-  });
-  await page.keyboard.down("w");
-  await page.waitForFunction(
-    () => window.__villa.walker.position.x < 1.98,
-    null,
-    { timeout: 8000 },
-  );
-  await page.keyboard.up("w");
-  await page.evaluate(() => {
-    window.__villa.walker.yaw = 0;
-  });
-  await page.keyboard.down("Shift");
-  await page.keyboard.down("w");
-  await page.waitForFunction(
-    () => window.__villa.walker.position.y < 0.02,
-    null,
-    { timeout: 15000 },
-  );
-  await page.keyboard.up("w");
-  await page.keyboard.up("Shift");
+  await drive("x", 6.3, -Math.PI / 2);
+  await drive("z", 8.25, 0);
+  await drive("x", 11.2, -Math.PI / 2);
+  await drive("z", 5.05, 0);
   check(
     "keyboard descent reaches ground",
     (await inspect()).position[1] < 0.02,
@@ -343,9 +393,9 @@ async (page) => {
     await mobile.evaluate(() => {
       const camera = window.__villa.camera;
       let max = 0;
-      for (const x of [0, 12])
+      for (const x of [-2, 15.3])
         for (const y of [0, 14.7])
-          for (const z of [0, 9]) {
+          for (const z of [-1.15, 16.5]) {
             const p = camera.position.clone().set(x, y, z).project(camera);
             max = Math.max(max, Math.abs(p.x));
           }
@@ -370,7 +420,7 @@ async (page) => {
   await session.send("Input.dispatchTouchEvent", {
     type: "touchMove",
     touchPoints: [
-      { x: point.x, y: point.y + 30, id: 1, radiusX: 2, radiusY: 2, force: 1 },
+      { x: point.x, y: point.y - 30, id: 1, radiusX: 2, radiusY: 2, force: 1 },
     ],
   });
   await mobile.waitForTimeout(500);
@@ -382,6 +432,7 @@ async (page) => {
   check(
     "touch joystick moves player",
     Math.hypot(...end.map((v, i) => v - start[i])) > 0.15,
+    { start, end },
   );
   const mobileYaw = await mobile.evaluate(() => window.__villa.walker.yaw);
   await session.send("Input.dispatchTouchEvent", {

@@ -13,6 +13,24 @@ async (page) => {
   check("production assets are local",requests.every(url=>url.startsWith("http://127.0.0.1:4173")||url.startsWith("data:")));
   check("production excludes development inspector",await page.evaluate(()=>window.__villa===undefined));
   await page.screenshot({path:"output/playwright/production.png"});
+  check("production retains Dongbei Villa branding",(await page.title()).includes("Dongbei Villa"));
+  for (const [id, name] of [["ground-bedroom-a", "一楼卧室 A"], ["ground-bedroom-b", "一楼卧室 B"]]) {
+    await page.locator(`[data-room="${id}"]`).click();
+    await page.locator("#enter").click();
+    await page.waitForFunction(()=>document.body.dataset.mode==="walk"&&document.querySelector("#location").textContent==="一层");
+    check("production ground-floor entry "+id,await page.locator("#room-name").textContent()===name);
+    await page.locator("#return").click();
+    await page.locator("#rooms-toggle").click();
+  }
+  for (const [id, name] of [["atrium", "挑空栏廊"], ["upper-study", "二层长桌区"]]) {
+    await page.locator(`[data-room="${id}"]`).click();
+    await page.locator("#enter").click();
+    await page.waitForFunction(()=>document.body.dataset.mode==="walk"&&document.querySelector("#location").textContent==="二层");
+    check("production second-floor entry "+id,await page.locator("#room-name").textContent()===name);
+    await page.screenshot({path:`output/playwright/production-${id}.png`});
+    await page.locator("#return").click();
+    await page.locator("#rooms-toggle").click();
+  }
   await page.getByRole("button",{name:"三层",exact:true}).click();
   await page.waitForTimeout(1000);
   check("production includes third-floor view",await page.getByRole("button",{name:"三层",exact:true}).getAttribute("aria-pressed")==="true");
