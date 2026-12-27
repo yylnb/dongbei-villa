@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <title>Dongbei Villa · 住宅空间漫游</title>
+    <meta
+      name="description"
+      content="从空间总览走入室内，探索带木饰面斜顶的三层住宅。基于室内视频的交互式空间研究。"
+    />
+    <meta name="theme-color" content="#314b3c" />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body data-mode="overview">
+    <main id="viewport" aria-label="住宅三维漫游"></main>
+    <div id="labels" aria-label="空间标签"></div>
+    <header class="brand ui">
+      <span class="brand-mark" aria-hidden="true">D</span>
+      <div>
+        <h1>Dongbei Villa</h1>
+        <small>A HOME TO EXPLORE</small>
+      </div>
+    </header>
+    <nav class="floor-switch ui overview-only" aria-label="楼层视图">
+      <button data-view="all" aria-pressed="true">整栋</button
+      ><button data-view="ground" aria-pressed="false">一层</button
+      ><button data-view="upper" aria-pressed="false">二层</button
+      ><button data-view="attic" aria-pressed="false">三层</button
+      ><button data-view="top" aria-pressed="false">俯视</button>
+    </nav>
+    <div class="toolbar ui">
+      <button
+        id="rooms-toggle"
+        class="tool icon-tool"
+        title="房间导航"
+        aria-label="房间导航"
+        aria-expanded="true"
+        aria-controls="room-panel"
+      >
+        <i data-lucide="panel-left"></i>
+      </button>
+      <button
+        id="home"
+        class="tool icon-tool optional"
+        title="返回总览"
+        aria-label="返回总览"
+      >
+        <i data-lucide="house"></i>
+      </button>
+      <button
+        id="snapshot"
+        class="tool icon-tool desktop"
+        title="保存场景图片"
+        aria-label="保存场景图片"
+      >
+        <i data-lucide="camera"></i>
+      </button>
+      <details class="quality-box">
+        <summary aria-label="画质设置" title="画质设置">
+          <i data-lucide="settings-2"></i><span id="quality-status">均衡</span>
+        </summary>
+        <div class="quality-content">
+          <label for="quality">画质设置</label
+          ><select id="quality">
+            <option value="low">节能 · 关闭阴影</option>
+            <option value="medium" selected>均衡 · 柔和阴影</option>
+            <option value="high">精细 · 高清阴影</option>
+          </select>
+        </div>
+      </details>
+    </div>
+    <aside id="room-panel" class="room-panel ui" aria-label="房间导航">
+      <div class="panel-heading">
+        <h2>探索空间</h2>
+        <span>06 SPACES</span>
+      </div>
+      <input
+        id="search"
+        type="search"
+        placeholder="寻找一个房间…"
+        aria-label="搜索房间"
+      />
+      <div id="room-list"></div>
+      <p class="panel-note">
+        基于室内视频的空间研究<br />部分尺寸与布局为估算值
+      </p>
+    </aside>
+    <section class="room-card ui" aria-labelledby="room-name">
+      <div class="card-eyebrow">
+        <span class="dot"></span><span id="mode-title">空间总览</span>
+      </div>
+      <h2 id="room-name">客厅</h2>
+      <span id="room-en" class="english">LIVING ROOM</span>
+      <p id="room-description">浅色沙发、木作展示柜与共享起居空间。</p>
+      <button id="enter" class="primary">
+        <span>在这里开始漫游</span><span aria-hidden="true">→</span>
+      </button>
+    </section>
+    <div class="walk-tools ui walk-only">
+      <button id="return" class="tool" title="返回总览">
+        <i data-lucide="arrow-left"></i>返回总览</button
+      ><button id="perspective" class="tool" aria-pressed="false">
+        第一人称</button
+      ><button
+        id="lock-look"
+        class="tool icon-tool desktop"
+        aria-label="锁定鼠标环顾"
+        title="锁定鼠标环顾"
+      >
+        <i data-lucide="mouse-pointer-2"></i>
+      </button>
+    </div>
+    <div class="mini ui" aria-label="楼层位置示意">
+      <div class="mini-top">
+        <span>YOU ARE HERE</span><span id="location">总览</span>
+      </div>
+      <svg viewBox="0 0 124 97" role="img" aria-label="当前行走位置">
+        <rect class="outline" x="8" y="8" width="108" height="81" rx="2" />
+        <path
+          id="mini-walls"
+          d="M76 8V43 M76 57V64 M77 8V71 M8 71H55 M68 71H93 M106 71H116 M18 43V81 M32 43V81"
+        />
+        <circle id="mini-dot" cx="66" cy="36" r="4" />
+      </svg>
+    </div>
+    <button id="hide-ui" class="ui tool">隐藏界面</button>
+    <button
+      id="roof-toggle"
+      class="ui tool overview-only"
+      aria-pressed="true"
+      title="显示或隐藏斜屋顶"
+    >
+      斜屋顶
+    </button>
+    <div id="reticle" class="ui" aria-hidden="true"></div>
+    <div id="joystick" class="ui" aria-label="拖动摇杆移动">
+      <div id="knob"></div>
+    </div>
+    <div id="travel-veil" aria-hidden="true"></div>
+    <div class="hint ui">
+      <span id="help-text">拖动旋转 · 滚轮缩放 · 右键平移</span>
+    </div>
+    <div id="loading" class="loading" role="status">
+      <div>
+        <span class="spinner" aria-hidden="true"></span>
+        <h2 id="loading-title">走进一处温暖的家</h2>
+        <p id="loading-detail">正在准备空间、材质与光线…</p>
+        <progress
+          id="loading-progress"
+          max="100"
+          value="5"
+          aria-label="加载进度"
+        ></progress>
+        <button onclick="location.reload()">重新载入</button>
+      </div>
+    </div>
+    <noscript>此页面需要启用 JavaScript 才能显示三维空间。</noscript>
+    <script type="module">
+      import("./src/main.js").catch((error) => {
+        document.getElementById("loading").hidden = false;
+        document.getElementById("loading").classList.add("failed");
+        document.getElementById("loading-title").textContent =
+          "场景暂时无法载入";
+        document.getElementById("loading-detail").textContent =
+          "请刷新页面，并确认浏览器支持 WebGL。若仍失败，请检查本地服务与依赖是否完整。";
+        console.error(error);
+      });
+    </script>
+  </body>
+</html>
