@@ -681,7 +681,9 @@ export function buildVilla(scene, { textures = true } = {}) {
     upper.position.y = !roaming && view === "all" ? 2.3 : 0;
     attic.position.y = !roaming && view === "all" ? 4.6 : 0;
     ceiling.visible = roaming;
-    groundModel.canopy.visible = roaming || view === "all";
+    // The first-floor ceiling overlaps the second-floor slab. Keep it removed
+    // so the slab remains the only surface above the first floor.
+    groundModel.canopy.visible = false;
     setRoofVisible(roaming || view === "all");
     for (const w of cutWalls) {
       const scale = !roaming && cutaway ? 0.25 : 1;

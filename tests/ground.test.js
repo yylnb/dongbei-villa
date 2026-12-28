@@ -212,12 +212,12 @@ test("wider hall connects bedrooms beside the mahjong table and solid white peri
     o.minZ <= layout.bedroomB.minZ && o.maxZ >= 16.5 && o.maxY === 3.2));
 });
 
-test("ground and top inspection remove the kitchen roof without hiding the floor", () => {
+test("ground and top inspection keep the first-floor ceiling removed", () => {
   villa.setView("ground");
   assert.equal(villa.groundModel.canopy.visible, false);
   assert.equal(villa.ground.visible, true);
   villa.setView("all", true);
-  assert.equal(villa.groundModel.canopy.visible, true);
+  assert.equal(villa.groundModel.canopy.visible, false);
   assert.equal(rooms.filter((r) => r.id.startsWith("ground-bedroom-")).length, 2);
 });
 
