@@ -312,13 +312,13 @@ test("ground walls stay full height except in an explicit plan cutaway", () => {
   const mesh = villa.ground.children.find(matches);
   assert.ok(mesh);
   near(mesh.scale.y, 1);
-  near(mesh.position.y, 1.6);
+  near(mesh.position.y, GROUND_INFILL[0].height / 2);
   villa.setView("ground");
   near(mesh.scale.y, 1);
-  near(mesh.geometry.parameters.height, 3.2);
+  near(mesh.geometry.parameters.height, GROUND_INFILL[0].height);
   villa.setView("ground", false, true);
   near(mesh.scale.y, 0.25);
-  near(mesh.position.y, 0.4);
+  near(mesh.position.y, GROUND_INFILL[0].height * 0.25 / 2);
   villa.setView("all", true);
   near(mesh.scale.y, 1);
 });

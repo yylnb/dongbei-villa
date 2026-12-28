@@ -35,7 +35,8 @@ export const GROUND_LAYOUT = Object.freeze({
 });
 // Only the blank region in the owner's drawing is filled solid.
 export const GROUND_INFILL = Object.freeze([
-  { minX: 12, maxX: 18, minZ: 8.1, maxZ: 16.5 },
+  // Stop below the second-floor slab so the two surfaces do not intersect.
+  { minX: 12, maxX: 18, minZ: 8.1, maxZ: 16.5, height: 2.9 },
 ]);
 export const GROUND_DOORS = Object.freeze({
   entrance: { axis: "z", at: 12, start: 0.6, end: 1.8, swing: 1 },

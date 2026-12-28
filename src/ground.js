@@ -154,7 +154,7 @@ export function buildGround({ ground, upper, box, cyl, wall, horizontal, vertica
   }
   for (const area of GROUND_INFILL)
     wall(ground, (area.minX + area.maxX) / 2, (area.minZ + area.maxZ) / 2,
-      area.maxX - area.minX, area.maxZ - area.minZ, 0, 3.2, true);
+      area.maxX - area.minX, area.maxZ - area.minZ, 0, area.height ?? 3.2, true);
 
   // Perpendicular flights share the wall-side half-landing.
   for (const flight of [STAIR, STAIR_RETURN]) {
