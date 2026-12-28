@@ -14,7 +14,11 @@ async (page) => {
   check("production excludes development inspector",await page.evaluate(()=>window.__villa===undefined));
   await page.screenshot({path:"output/playwright/production.png"});
   check("production retains Dongbei Villa branding",(await page.title()).includes("Dongbei Villa"));
-  for (const [id, name] of [["ground-bedroom-a", "一楼卧室 A"], ["ground-bedroom-b", "一楼卧室 B"]]) {
+  for (const [id, name] of [
+    ["ground-bedroom-a", "一楼卧室 A"], ["ground-bedroom-b", "一楼卧室 B"],
+    ["ground-toilet-a", "一楼厕所 A"], ["ground-toilet-b", "一楼厕所 B"],
+    ["rear-toilet", "楼梯后厕所"], ["back-door", "后门平台"],
+  ]) {
     await page.locator(`[data-room="${id}"]`).click();
     await page.locator("#enter").click();
     await page.waitForFunction(()=>document.body.dataset.mode==="walk"&&document.querySelector("#location").textContent==="一层");

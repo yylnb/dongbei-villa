@@ -1,9 +1,9 @@
 import { insideFootprint } from "./layout.js";
 
 // Coordinates use metres and player positions describe the soles of the feet.
-export const EYE_HEIGHT = 1.6;
+export const EYE_HEIGHT = 1.7;
 export const PLAYER_RADIUS = 0.23;
-export const PLAYER_HEIGHT = 1.72;
+export const PLAYER_HEIGHT = 1.8;
 export const UPPER_ATRIUM = Object.freeze({
   minX: 0.16,
   maxX: 7.62,
@@ -21,25 +21,25 @@ export function insideUpperAtrium(x, z, margin = 0) {
 export const STAIR = Object.freeze({
   minX: 10.6,
   maxX: 11.8,
-  minZ: 5.4,
-  maxZ: 7.6,
+  minZ: 8.1,
+  maxZ: 11.3,
   upperY: 1.6,
   height: 1.6,
   baseY: 0,
   direction: 1,
 });
 export const STAIR_RETURN = Object.freeze({
-  minX: 8.2, maxX: 10.6, minZ: 7.65, maxZ: 8.85,
+  minX: 8.2, maxX: 10.6, minZ: 11.35, maxZ: 12.55,
   baseY: 1.6, upperY: 3.2, height: 1.6, direction: -1, axis: "x",
 });
 export const STAIR_LANDING = Object.freeze({
-  minX: 10.6, maxX: 11.8, minZ: 7.6, maxZ: 8.95, y: 1.6,
+  minX: 10.6, maxX: 11.8, minZ: 11.3, maxZ: 12.65, y: 1.6,
 });
 export const STAIR_HOLE = Object.freeze({
   minX: 8.2,
   maxX: 11.9,
-  minZ: 5.4,
-  maxZ: 8.95,
+  minZ: 8.1,
+  maxZ: 12.65,
 });
 export const ATTIC_STAIR = Object.freeze({
   minX: 3.6,
@@ -83,7 +83,18 @@ function flightCoordinates(x, z, stair) {
     ? { along: x, cross: z, min: stair.minX, max: stair.maxX, crossMin: stair.minZ, crossMax: stair.maxZ }
     : { along: z, cross: x, min: stair.minZ, max: stair.maxZ, crossMin: stair.minX, crossMax: stair.maxX };
 }
-const withinWidth = (p) => p.cross >= p.crossMin && p.cross <= p.crossMax;
+const withinWidth = (p) => p.cross >= p.crossMin - EPSILON && p.cross <= p.crossMax + EPSILON;
+function supportedStair(x, y, z) {
+  return FLIGHTS.some((stair) => {
+    const p = flightCoordinates(x, z, stair);
+    if (!withinWidth(p) || p.along < p.min - EPSILON || p.along > p.max + EPSILON) return false;
+    const fraction = clamp((p.along - p.min) / (p.max - p.min), 0, 1);
+    const height = stair.baseY + (stair.direction === 1 ? fraction : 1 - fraction) * stair.height;
+    return Math.abs(height - y) < 0.13;
+  }) || (Math.abs(y - STAIR_LANDING.y) < 0.13 &&
+    x >= STAIR_LANDING.minX && x <= STAIR_LANDING.maxX &&
+    z >= STAIR_LANDING.minZ && z <= STAIR_LANDING.maxZ);
+}
 
 /**
  * Return the walkable surface below the player.
@@ -101,8 +112,8 @@ export function floorHeight(x, z, previousY = 0) {
     if (previousY < stair.baseY - 0.25 || previousY > stair.upperY + 0.25)
       continue;
     const p = flightCoordinates(x, z, stair);
-    if (withinWidth(p) && p.along >= p.min && p.along <= p.max) {
-      const fraction = (p.along - p.min) / (p.max - p.min);
+    if (withinWidth(p) && p.along >= p.min - EPSILON && p.along <= p.max + EPSILON) {
+      const fraction = clamp((p.along - p.min) / (p.max - p.min), 0, 1);
       return (
         stair.baseY +
         (stair.direction === 1 ? fraction : 1 - fraction) * stair.height
@@ -207,7 +218,8 @@ export function canStand(x, y, z, colliders = []) {
   const height = floorHeight(x, z, y);
   return (
     height !== null && Math.abs(height - y) < 0.13 &&
-    insideFootprint(x, z, Math.round(y / 3.2) * 3.2, PLAYER_RADIUS + 0.08) &&
+    (insideFootprint(x, z, Math.round(y / 3.2) * 3.2, PLAYER_RADIUS + 0.08) ||
+      supportedStair(x, y, z)) &&
     !(Math.abs(y - 3.2) < 0.05 && insideUpperAtrium(x, z, PLAYER_RADIUS)) &&
     !blockedByObstacle(x, y, z, colliders)
   );
@@ -215,8 +227,9 @@ export function canStand(x, y, z, colliders = []) {
 
 function tryPosition(previous, x, z, colliders) {
   const level = clamp(Math.round(previous.y / 3.2), 0, 2) * 3.2;
-  if (!insideFootprint(x, z, level, PLAYER_RADIUS + 0.08)) return previous;
   const y = floorHeight(x, z, previous.y);
+  if (!insideFootprint(x, z, level, PLAYER_RADIUS + 0.08) &&
+      (y === null || !supportedStair(x, y, z))) return previous;
   if (!allowedSurface(previous, x, z, y)) return previous;
   if (blockedByObstacle(x, y, z, colliders)) return previous;
   return { x, y, z };

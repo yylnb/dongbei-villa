@@ -181,6 +181,10 @@ async (page) => {
     "mahjong",
     "ground-bedroom-a",
     "ground-bedroom-b",
+    "ground-toilet-a",
+    "ground-toilet-b",
+    "rear-toilet",
+    "back-door",
     "landing",
     "upper-study",
     "atrium",
@@ -212,7 +216,9 @@ async (page) => {
       });
       await page.keyboard.down("Shift");
       await page.keyboard.down("w");
-      await page.waitForTimeout(2200);
+      await page.waitForFunction(() => window.__villa.walker.position.x > 8.5,
+        null, { timeout: 15000, polling: 50 });
+      await page.waitForTimeout(500);
       await page.keyboard.up("w");
       await page.keyboard.up("Shift");
       const x = (await inspect()).position[0];
@@ -229,9 +235,12 @@ async (page) => {
   await page.waitForTimeout(350);
   await page.screenshot({ path: "output/playwright/desktop-living.png" });
   let start = await page.evaluate(() => window.__villa.state.position);
-  await page.keyboard.down("s");
-  await page.waitForTimeout(350);
-  await page.keyboard.up("s");
+  await page.keyboard.down("w");
+  try {
+    await page.waitForFunction((start) =>
+      Math.hypot(...window.__villa.state.position.map((v, i) => v - start[i])) > 0.1,
+    start, { timeout: 15000, polling: 50 });
+  } finally { await page.keyboard.up("w"); }
   let end = await page.evaluate(() => window.__villa.state.position);
   check(
     "WASD changes player position",
@@ -272,23 +281,29 @@ async (page) => {
       await page.waitForFunction(({ axis, target, increasing }) => increasing
         ? window.__villa.walker.position[axis] >= target
         : window.__villa.walker.position[axis] <= target,
-      { axis, target, increasing }, { timeout: 15000 });
+      { axis, target, increasing }, { timeout: 15000, polling: 50 });
     } finally { await page.keyboard.up("w"); }
   };
-  await drive("z", 8.25, Math.PI);
+  await drive("z", 11.95, Math.PI);
   check("keyboard ascent reaches half landing", Math.abs((await inspect()).position[1] - 1.6) < 0.01);
   await page.screenshot({ path: "output/playwright/stairs-half-landing.png" });
-  await drive("x", 7.75, Math.PI / 2);
+  await drive("x", 8.65, Math.PI / 2);
   state = await inspect();
   check(
-    "keyboard ascent reaches upper floor",
-    state.position[1] > 3.19 && state.position[0] < 8 && Math.abs(state.yaw - Math.PI / 2) < 0.01,
+    "keyboard follows relocated return flight in positive user Y",
+    state.position[1] > 2.85 && state.position[0] < 8.7 && Math.abs(state.yaw - Math.PI / 2) < 0.01,
     state,
   );
   await page.waitForTimeout(150);
   state = await inspect();
   check("upper landing side view contains visible geometry", state.colors > 25);
   await page.screenshot({ path: "output/playwright/stairs-top.png" });
+  await drive("x", 11.2, -Math.PI / 2);
+  await drive("z", 7.45, 0);
+  check("relocated stair returns to ground", (await inspect()).position[1] < 0.02);
+  await page.locator("#rooms-toggle").click();
+  await page.locator('[data-room="landing"]').click();
+  await page.waitForFunction(() => window.__villa.state.position[1] === 3.2);
   await drive("x", 6.3, Math.PI / 2);
   await drive("z", 8.6, Math.PI);
   await drive("x", 4.3, Math.PI / 2);
@@ -336,11 +351,9 @@ async (page) => {
   );
   await drive("x", 6.3, -Math.PI / 2);
   await drive("z", 8.25, 0);
-  await drive("x", 11.2, -Math.PI / 2);
-  await drive("z", 5.05, 0);
   check(
-    "keyboard descent reaches ground",
-    (await inspect()).position[1] < 0.02,
+    "second-floor return remains on supported floor",
+    Math.abs((await inspect()).position[1] - 3.2) < 0.02,
   );
   await page.keyboard.press("Escape");
   await page.locator("summary").click();
@@ -372,6 +385,7 @@ async (page) => {
   mobile.on("pageerror", (error) => errors.push(error.message));
   await mobile.goto("http://127.0.0.1:5173");
   await mobile.waitForFunction(() => window.__villa);
+  await mobile.waitForTimeout(1200);
   check(
     "mobile navigation starts collapsed",
     await mobile
@@ -391,15 +405,20 @@ async (page) => {
   check(
     "mobile whole-building framing",
     await mobile.evaluate(() => {
-      const camera = window.__villa.camera;
-      let max = 0;
-      for (const x of [-2, 15.3])
-        for (const y of [0, 14.7])
-          for (const z of [-1.15, 16.5]) {
-            const p = camera.position.clone().set(x, y, z).project(camera);
-            max = Math.max(max, Math.abs(p.x));
-          }
-      return max < 0.98;
+      const { camera, villa, THREE } = window.__villa;
+      const p = new THREE.Vector3();
+      let maxX = 0, maxY = 0;
+      villa.root.updateMatrixWorld(true);
+      villa.root.traverseVisible((mesh) => {
+        const positions = mesh.geometry?.attributes.position;
+        if (!mesh.isMesh || !positions) return;
+        for (let i = 0; i < positions.count; i++) {
+          p.fromBufferAttribute(positions, i).applyMatrix4(mesh.matrixWorld).project(camera);
+          maxX = Math.max(maxX, Math.abs(p.x));
+          maxY = Math.max(maxY, Math.abs(p.y));
+        }
+      });
+      return maxX < 0.98 && maxY < 0.98;
     }),
   );
   await mobile.locator("#enter").tap();

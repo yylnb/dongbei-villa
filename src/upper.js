@@ -4,8 +4,8 @@ import { STAIR_HOLE, UPPER_ATRIUM } from "./navigation.js";
 // Rectangle subdivision keeps the visible slab and navigation openings aligned.
 export function upperSlabRectangles() {
   const holes = [STAIR_HOLE, UPPER_ATRIUM];
-  const xs = [...new Set([0, 12, ...holes.flatMap((h) => [h.minX, h.maxX])])].sort((a, b) => a - b);
-  const zs = [...new Set([0, 9, ...holes.flatMap((h) => [h.minZ, h.maxZ])])].sort((a, b) => a - b);
+  const xs = [...new Set([0, 12, ...holes.flatMap((h) => [h.minX, h.maxX]).filter((x) => x > 0 && x < 12)])].sort((a, b) => a - b);
+  const zs = [...new Set([0, 9, ...holes.flatMap((h) => [h.minZ, h.maxZ]).filter((z) => z > 0 && z < 9)])].sort((a, b) => a - b);
   const slabs = [];
   for (let i = 0; i + 1 < xs.length; i++) {
     for (let j = 0; j + 1 < zs.length; j++) {

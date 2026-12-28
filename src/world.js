@@ -5,6 +5,7 @@ import { STAIR, STAIR_HOLE } from "./navigation.js";
 import { buildAttic } from "./attic.js";
 import { buildUpperCommon } from "./upper.js";
 import { buildGround } from "./ground.js";
+import { GROUND_LAYOUT, GROUND_TOILETS } from "./layout.js";
 
 export const rooms = [
   {
@@ -14,7 +15,7 @@ export const rooms = [
     floor: 0,
     point: [8.3, 0, 3.8],
     look: [4.25, 1.56, 3.8],
-    label: [7.1, 1.3, 4.1],
+    label: [GROUND_LAYOUT.living.x, 1.3, GROUND_LAYOUT.living.z],
     description: "L 形双沙发与灰色茶几，电视背墙连着卧室门墙，茶几前留有过道。",
   },
   {
@@ -33,8 +34,8 @@ export const rooms = [
     en: "KITCHEN",
     floor: 0,
     point: [13.4, 0, 4.5],
-    look: [14.8, 1.2, 5.1],
-    label: [13.5, 1.4, 4.2],
+    look: [17.5, 1.2, 5.4],
+    label: [15, 1.4, 5.4],
     description: "负 Y 侧外扩的同一个厨房，U 形台面旁与大厅开放相通。",
   },
   {
@@ -42,10 +43,10 @@ export const rooms = [
     name: "木楼梯",
     en: "STAIR HALL",
     floor: 0,
-    point: [11.2, 0, 5.05],
-    look: [11.2, 2.2, 7.8],
-    label: [11.2, 1.7, 7.1],
-    description: "紧靠厨房后方墙边的转向木楼梯，先朝 +X 上行，经平台转向后朝 +Y 到二楼。",
+    point: [11.2, 0, STAIR.minZ - 0.65],
+    look: [11.2, 2.2, STAIR.maxZ],
+    label: [11.2, 1.7, (STAIR.minZ + STAIR.maxZ) / 2],
+    description: "厨房后沿起步，沿 +X 上行后转向 +Y。本轮优先校正一楼位置，二楼衔接暂待调整。",
   },
   {
     id: "entrance", name: "入户", en: "ENTRANCE", floor: 0,
@@ -54,18 +55,36 @@ export const rooms = [
   },
   {
     id: "mahjong", name: "麻将桌", en: "MAHJONG TABLE", floor: 0,
-    point: [4.75, 0, 8.6], look: [6, 0.9, 8.6], label: [6, 1.2, 8.6],
+    point: [4.75, 0, GROUND_LAYOUT.mahjong.z],
+    look: [6, 0.9, GROUND_LAYOUT.mahjong.z], label: [6, 1.2, GROUND_LAYOUT.mahjong.z],
     description: "位于起居区、木楼梯和卧室 B 之间，桌旁通道通往两个卧室。",
   },
   {
     id: "ground-bedroom-b", name: "一楼卧室 B", en: "GROUND BEDROOM B", floor: 0,
-    point: [0.75, 0, 7.45], look: [-1.3, 0.9, 7.45], label: [0.9, 1.2, 7.45],
-    description: "木楼梯正前方的卧室，先布置一张床和少量盆栽，内部尺寸为估算。",
+    point: [1.3, 0, GROUND_LAYOUT.bedroomB.doorZ],
+    look: [-1.2, 0.9, GROUND_LAYOUT.bedroomB.doorZ],
+    label: [0.4, 1.2, 5.5],
+    description: "延伸到电视背后的卧室，内部连通厕所 B，暂放一张床与盆栽。",
   },
   {
     id: "ground-bedroom-a", name: "一楼卧室 A", en: "GROUND BEDROOM A", floor: 0,
-    point: [0.75, 0, 13], look: [-1.3, 0.9, 13], label: [0.9, 1.2, 13],
-    description: "位于卧室 B 左侧的独立卧室，先布置床和盆栽，门向为保守补全。",
+    point: [1.3, 0, GROUND_LAYOUT.bedroomA.doorZ],
+    look: [-1.2, 0.9, GROUND_LAYOUT.bedroomA.doorZ],
+    label: [0.4, 1.2, 14.3],
+    description: "一楼后侧卧室，内部连通厕所 A，暂放一张床与盆栽。",
+  },
+  ...GROUND_TOILETS.map((toilet, index) => ({
+    id: toilet.id, name: toilet.name, en: index < 2 ? `ENSUITE ${index === 0 ? "A" : "B"}` : "REAR BATHROOM",
+    floor: 0, point: toilet.point, look: toilet.look,
+    label: [(toilet.area.minX + toilet.area.maxX) / 2, 1.2, (toilet.area.minZ + toilet.area.maxZ) / 2],
+    description: index < 2 ? "从对应卧室内部进入，本轮先完成墙体、门洞与地面。" : "位于木楼梯后方，从公共走廊进入，本轮保留为空房间。",
+  })),
+  {
+    id: "back-door", name: "后门平台", en: "REAR TERRACE", floor: 0,
+    point: [GROUND_LAYOUT.backDoor.x, 0, 15.7],
+    look: [GROUND_LAYOUT.backDoor.x, 1.5, 18.2],
+    label: [GROUND_LAYOUT.backDoor.x, 1.2, 17.4],
+    description: "公共走廊尽端的后门通向简单室外平台，可原路返回。平台尺寸为估算。",
   },
   {
     id: "landing",
@@ -494,6 +513,7 @@ export function buildVilla(scene, { textures = true } = {}) {
       minY: 0,
       maxY: 1.35,
     });
+    return s;
   }
   function chair(g, x, y, z, rot = 0, seatMaterial = null) {
     const c = new THREE.Group();
@@ -581,7 +601,7 @@ export function buildVilla(scene, { textures = true } = {}) {
   ])
     cyl(ceiling, 0.24, 0.07, x, 6.13, z, m.white);
   // A quiet, warm exterior base.
-  const base = box(root, 19.3, 0.22, 19.5, 6.65, -0.35, 7.75, mat("#c0c5bf"));
+  const base = box(root, 22, 0.22, 21.95, 8, -0.35, 8.825, mat("#c0c5bf"));
   base.castShadow = false;
   const pad = box(scene, 200, 0.1, 200, 6, -0.53, 4.5, mat("#dfe8e5"));
   pad.castShadow = false;
@@ -653,7 +673,7 @@ export function buildVilla(scene, { textures = true } = {}) {
     envelope.scale.y = visible ? 1 : 0.18;
     envelope.position.y = 6.4 * (1 - envelope.scale.y);
   }
-  function setView(view, roaming = false) {
+  function setView(view, roaming = false, cutaway = view !== "all" && view !== "ground") {
     ground.visible =
       view === "all" || view === "ground" || view === "top" || roaming;
     upper.visible = view === "all" || view === "upper" || roaming;
@@ -664,8 +684,10 @@ export function buildVilla(scene, { textures = true } = {}) {
     groundModel.canopy.visible = roaming || view === "all";
     setRoofVisible(roaming || view === "all");
     for (const w of cutWalls) {
-      w.mesh.scale.y = roaming ? 1 : 0.25;
-      w.mesh.position.y = w.base + w.height * (roaming ? 0.5 : 0.125);
+      const scale = !roaming && cutaway ? 0.25 : 1;
+      const floorBase = w.floorBase ?? w.base;
+      w.mesh.scale.y = scale;
+      w.mesh.position.y = floorBase + (w.base - floorBase + w.height / 2) * scale;
     }
   }
   setView("all");

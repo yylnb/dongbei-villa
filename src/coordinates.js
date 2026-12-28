@@ -35,11 +35,11 @@ function label(text, color, size = 0.42) {
 
 function gridLines() {
   const positions = [];
-  for (let x = 0; x <= 17; x += 1) {
-    positions.push(15.5, 0.025, x, -2, 0.025, x);
+  for (let x = 0; x <= 20; x += 1) {
+    positions.push(18.5, 0.025, x, -2, 0.025, x);
   }
-  for (let y = -3; y <= 14; y += 1) {
-    positions.push(12 - y, 0.025, -1, 12 - y, 0.025, 17);
+  for (let y = -6; y <= 14; y += 1) {
+    positions.push(12 - y, 0.025, -1, 12 - y, 0.025, 20);
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
@@ -61,21 +61,21 @@ export function createCoordinates(scene) {
   group.visible = false;
   scene.add(group);
   group.add(gridLines());
-  const negativeY = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(12, 0.04, 0), 3.9, COLORS.y, 0.3, 0.16);
+  const negativeY = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(12, 0.04, 0), 6.9, COLORS.y, 0.3, 0.16);
   negativeY.line.material.depthTest = negativeY.cone.material.depthTest = false;
   group.add(negativeY);
-  for (const i of [-1, -2, -3]) {
+  for (const i of [-1, -2, -3, -4, -5, -6]) {
     const text = label(String(i), COLORS.y, 0.34);
     text.position.set(12 - i, 0.31, -0.34);
     group.add(text);
   }
   const negativeLabel = label("-Y", COLORS.y, 0.48);
-  negativeLabel.position.set(16.1, 0.3, 0);
+  negativeLabel.position.set(19.1, 0.3, 0);
   group.add(negativeLabel);
 
   const origin = new THREE.Vector3(12, 0.04, 0);
   for (const [key, direction, length] of [
-    ["x", new THREE.Vector3(0, 0, 1), 17.6],
+    ["x", new THREE.Vector3(0, 0, 1), 20.6],
     ["y", new THREE.Vector3(-1, 0, 0), 14.6],
     ["z", new THREE.Vector3(0, 1, 0), 8.2],
   ]) {
@@ -91,7 +91,7 @@ export function createCoordinates(scene) {
     arrow.cone.material.depthTest = false;
     group.add(arrow);
     const positions = [];
-    const count = key === "z" ? 8 : key === "x" ? 17 : 14;
+    const count = key === "z" ? 8 : key === "x" ? 20 : 14;
     for (let i = 1; i <= count; i += 1) {
       const tick = 0.045;
       if (key === "x")

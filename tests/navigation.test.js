@@ -6,6 +6,7 @@ import {
   STAIR,
   STAIR_RETURN,
   STAIR_LANDING,
+  STAIR_HOLE,
   ATTIC_STAIR,
   roofHeight,
   canStand,
@@ -20,15 +21,16 @@ const close = (actual, expected, tolerance = 0.001) =>
   );
 const wall = { minX: 5, maxX: 5.2, minZ: 1, maxZ: 8, minY: 0, maxY: 3 };
 const stairX = (STAIR.minX + STAIR.maxX) / 2;
+const turnZ = (STAIR_RETURN.minZ + STAIR_RETURN.maxZ) / 2;
 
 test("eye and stair heights use the agreed scene coordinates", () => {
-  close(EYE_HEIGHT, 1.6);
+  close(EYE_HEIGHT, 1.7);
   close(floorHeight(stairX, STAIR.minZ), 0);
-  close(floorHeight(stairX, 6.5), 0.8);
+  close(floorHeight(stairX, (STAIR.minZ + STAIR.maxZ) / 2), 0.8);
   close(floorHeight(stairX, STAIR.maxZ), 1.6);
-  close(floorHeight(11.2, 8.25, 1.6), 1.6);
-  close(floorHeight(9.4, 8.25, 2.4), 2.4);
-  close(floorHeight(8.2, 8.25, 3.2), 3.2);
+  close(floorHeight(11.2, turnZ, 1.6), 1.6);
+  close(floorHeight(9.4, turnZ, 2.4), 2.4);
+  close(floorHeight(8.2, turnZ, 3.2), 3.2);
   close(floorHeight(8, 5, 3.2), 3.2);
   close(floorHeight(5, 5, 0), 0);
 });
@@ -70,27 +72,28 @@ test("one long free move and many short moves agree", () => {
   close(once.z, many.z);
 });
 
-test("stairs connect the ground and upper landing in both directions", () => {
-  let upstairs = movePlayer({ x: stairX, y: 0, z: 5.05 }, 0, 3.2);
-  close(upstairs.z, 8.25);
+test("relocated flights support ascent and return while the upstairs connection is pending", () => {
+  const startZ = STAIR.minZ - 0.65;
+  let upstairs = movePlayer({ x: stairX, y: 0, z: startZ }, 0, turnZ - startZ);
+  close(upstairs.z, turnZ);
   close(upstairs.y, 1.6);
-  upstairs = movePlayer(upstairs, 7.75 - stairX, 0);
+  upstairs = movePlayer(upstairs, STAIR_RETURN.minX - stairX, 0);
   close(upstairs.y, 3.2);
   const landingExit = movePlayer(upstairs, -1, 0);
-  close(landingExit.x, 6.75);
+  close(landingExit.x, STAIR_RETURN.minX);
   close(landingExit.y, 3.2);
-  let downstairs = movePlayer(upstairs, stairX - 7.75, 0);
-  downstairs = movePlayer(downstairs, 0, -3.2);
-  close(downstairs.z, 5.05);
+  let downstairs = movePlayer(upstairs, stairX - STAIR_RETURN.minX, 0);
+  downstairs = movePlayer(downstairs, 0, startZ - turnZ);
+  close(downstairs.z, startZ);
   close(downstairs.y, 0);
 });
 
 test("the flight guard stops sideways departure and entry", () => {
-  const halfway = { x: stairX, y: 0.8, z: 6.5 };
+  const halfway = { x: stairX, y: 0.8, z: (STAIR.minZ + STAIR.maxZ) / 2 };
   const departure = movePlayer(halfway, 3, 0);
   assert.ok(departure.x <= STAIR.maxX - PLAYER_RADIUS + 0.001);
   close(departure.y, 0.8);
-  const lowerEntry = movePlayer({ x: 10, y: 0, z: 6.5 }, 3, 0);
+  const lowerEntry = movePlayer({ x: 10, y: 0, z: (STAIR.minZ + STAIR.maxZ) / 2 }, 3, 0);
   assert.ok(lowerEntry.x <= STAIR.minX);
   close(lowerEntry.y, 0);
   const upperEntry = movePlayer({ x: 9.4, y: 3.2, z: 7 }, 0, 2);
@@ -117,13 +120,13 @@ test("pitched roof clearance stops a standing player at low eaves", () => {
 
 test("an upstairs player cannot step into the opening from its south edge", () => {
   const result = movePlayer({ x: stairX, y: 3.2, z: 5 }, 0, 3);
-  assert.ok(result.z < 5.4);
+  assert.ok(result.z < STAIR_HOLE.minZ);
   close(result.y, 3.2);
 });
 
 test("building bounds prevent walking outside", () => {
   const result = movePlayer({ x: 7, y: 0, z: 5 }, 40, 40);
-  assert.ok(result.x <= 11.69 && result.x > 11.62);
+  assert.ok(result.x <= 17.69 && result.x > 17.62);
   assert.ok(result.z <= 16.19 && result.z > 16.12);
 });
 
@@ -132,7 +135,7 @@ test("invalid deltas are rejected", () => {
 });
 
 test("half landing supports a turn and stops unsupported departures", () => {
-  const p = { x: stairX, y: 1.6, z: 8.25 };
+  const p = { x: stairX, y: 1.6, z: turnZ };
   const turn = movePlayer(p, 0, 0.2);
   close(turn.y, STAIR_LANDING.y);
   close(turn.x, stairX);

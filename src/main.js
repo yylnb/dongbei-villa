@@ -13,8 +13,11 @@ import {
   Crosshair,
 } from "lucide";
 import { createCoordinates } from "./coordinates.js";
-import { GROUND_OUTLINE, MAIN_OUTLINE, GROUND_LAYOUT, GROUND_INFILL } from "./layout.js";
-import { STAIR, STAIR_RETURN, STAIR_LANDING, STAIR_HOLE } from "./navigation.js";
+import {
+  GROUND_WALK_OUTLINE, MAIN_OUTLINE, GROUND_LAYOUT, GROUND_INFILL,
+  GROUND_WALLS, GROUND_PLATFORM, wallSegments,
+} from "./layout.js";
+import { EYE_HEIGHT, STAIR, STAIR_RETURN, STAIR_LANDING, STAIR_HOLE } from "./navigation.js";
 const $ = (s) => document.querySelector(s);
 const viewport = $("#viewport"),
   scene = new THREE.Scene();
@@ -55,9 +58,12 @@ scene.add(sun);
 for (const [x, y, z] of [
   [4, 2.8, 3],
   [10, 2.7, 4],
-  [13.5, 2.7, 4.3],
+  [15, 2.7, 5.4],
   [2.2, 2.6, 7.45],
   [0.5, 2.6, 13],
+  [1, 2.7, 11.1],
+  [1, 2.7, 9.3],
+  [9.8, 2.7, 13.8],
   [6, 5.8, 4],
   [10, 5.8, 5],
   [6, 9.4, 2.5],
@@ -75,7 +81,7 @@ const orbit = new OrbitControls(camera, renderer.domElement);
 orbit.enableDamping = true;
 orbit.dampingFactor = 0.07;
 orbit.minDistance = 2;
-orbit.maxDistance = 80;
+orbit.maxDistance = 140;
 orbit.maxPolarAngle = Math.PI * 0.49;
 const walker = new Walker(camera, renderer.domElement, villa.obstacles);
 const avatar = new THREE.Group();
@@ -158,7 +164,7 @@ const labels = rooms.map((room) => {
   b.setAttribute("aria-label", "查看" + room.name);
   b.onclick = () => focusRoom(room);
   $("#labels").append(b);
-  return { room, button: b };
+  return { room, button: b, width: b.offsetWidth, height: b.offsetHeight };
 });
 const floorViews = ["ground", "upper", "attic"];
 const floorNames = ["一层", "二层", "三层"];
@@ -167,8 +173,22 @@ const floorPlans = [
   "M10 10H77V29H10Z M77 8V45 M77 56V71 M36 72H55 M67 72H94 M106 72H116 M16 40V81H36V40",
   "M38 42V83H55V42 M40 42H53 M17 22H33V38H17Z M56 11H69V31H56Z M73 11H83V31H73Z",
 ];
+const groundMiniBounds = {
+  minX: Math.min(...GROUND_WALK_OUTLINE.map(([x]) => x)),
+  maxX: Math.max(...GROUND_WALK_OUTLINE.map(([x]) => x)),
+  minZ: Math.min(...GROUND_WALK_OUTLINE.map(([, z]) => z)),
+  maxZ: Math.max(...GROUND_WALK_OUTLINE.map(([, z]) => z)),
+};
+const groundMiniScale = Math.min(
+  108 / (groundMiniBounds.maxX - groundMiniBounds.minX),
+  81 / (groundMiniBounds.maxZ - groundMiniBounds.minZ),
+);
 function miniPoint(x, z, level) {
-  return level === 0 ? [113 - z * 6.2, 20 + x * 5.1] : [8 + x * 9, 8 + z * 9];
+  return level === 0 ? [
+    62 + ((groundMiniBounds.minX + groundMiniBounds.maxX) / 2 - x) * groundMiniScale,
+    48.5 - (z - (groundMiniBounds.minZ + groundMiniBounds.maxZ) / 2) * groundMiniScale,
+  ]
+    : [8 + x * 9, 8 + z * 9];
 }
 function miniPath(points, level, closed = false) {
   return points.map(([x, z], i) => `${i ? "L" : "M"}${miniPoint(x, z, level).join(" ")}`).join(" ") + (closed ? "Z" : "");
@@ -178,10 +198,10 @@ function miniRect(rect, level) {
 }
 floorPlans[0] = [
   ...GROUND_INFILL.map((area) => miniRect(area, 0)),
-  ...[5.4, 9.5].map((z) => miniPath([[-2, z], [4, z]], 0)),
-  ...[[5.4, 6.85], [8.05, 12.4], [13.6, 16.5]].map(([a, b]) => miniPath([[4, a], [4, b]], 0)),
-  miniPath([[12, 0], [12, 0.6]], 0),
-  miniPath([[12, 1.8], [12, 3.2]], 0),
+  ...GROUND_WALLS.flatMap(wallSegments).map((part) => miniPath(
+    part.axis === "x" ? [[part.start, part.at], [part.end, part.at]]
+      : [[part.at, part.start], [part.at, part.end]], 0)),
+  miniRect(GROUND_PLATFORM, 0),
   miniRect(STAIR, 0),
   miniRect(STAIR_RETURN, 0),
   miniRect(STAIR_LANDING, 0),
@@ -193,7 +213,7 @@ floorPlans[0] = [
 floorPlans[1] = "M10 10H77V29H10Z M77 8V45 M36 72H38 M56 72H67 M106 72H116 " + miniRect(STAIR_HOLE, 1);
 function updateMini(level) {
   level = Math.max(0, Math.min(2, level));
-  $("#mini-outline").setAttribute("d", miniPath(level === 0 ? GROUND_OUTLINE : MAIN_OUTLINE, level, true));
+  $("#mini-outline").setAttribute("d", miniPath(level === 0 ? GROUND_WALK_OUTLINE : MAIN_OUTLINE, level, true));
   $("#mini-walls").setAttribute(
     "d",
     floorPlans[Math.max(0, Math.min(2, level))],
@@ -271,11 +291,12 @@ function updateUI() {
     : "显示三维坐标";
   $("#coordinate-readout").hidden = !coordinates.group.visible;
 }
+const cameraAspectFit = () => Math.max(1, (view === "all" ? 1.06 : 0.95) / camera.aspect);
 function moveCamera(position, target) {
   const center = new THREE.Vector3(...target);
   const fitted = new THREE.Vector3(...position)
     .sub(center)
-    .multiplyScalar(Math.max(1, 0.95 / camera.aspect))
+    .multiplyScalar(cameraAspectFit())
     .add(center);
   transition = {
     from: camera.position.clone(),
@@ -306,9 +327,10 @@ function overview(next = "all") {
   avatar.visible = false;
   orbit.enabled = true;
   camera.fov = 45;
-  camera.up.set(...(view === "top" ? topFloor === "ground" ? [-1, 0, 0] : [0, 0, -1] : [0, 1, 0]));
+  camera.up.set(...(view === "top" ? topFloor === "ground" ? [0, 0, 1] : [0, 0, -1] : [0, 1, 0]));
   camera.updateProjectionMatrix();
-  villa.setView(view === "top" ? topFloor : view);
+  villa.setView(view === "top" ? topFloor : view, false,
+    view === "top" || view === "upper" || view === "attic");
   orbit.enableRotate = view !== "top";
   orbit.mouseButtons.LEFT =
     view === "top" ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
@@ -316,16 +338,16 @@ function overview(next = "all") {
     Math.max(0, floorViews.indexOf(view === "top" ? topFloor : view)) * 3.2;
   const p =
     view === "top"
-      ? [topFloor === "ground" ? 6.65 : 6, 29 + y, topFloor === "ground" ? 7.76 : 4.51]
+      ? [topFloor === "ground" ? 8 : 6, (topFloor === "ground" ? 36 : 29) + y, topFloor === "ground" ? 8.826 : 4.51]
       : view === "all"
-        ? [29, 25, -24]
-        : view === "ground" ? [26, 23, -13] : [20, 15 + y, 22];
-  const t = [view === "ground" || view === "all" || (view === "top" && topFloor === "ground") ? 6.65 : 6, view === "all" ? 6.6 : y + 1, view === "ground" || (view === "top" && topFloor === "ground") ? 7.75 : 4.5];
+        ? [31, 27, -26]
+        : view === "ground" ? [30, 27, -16] : [20, 15 + y, 22];
+  const t = [view === "ground" || view === "all" || (view === "top" && topFloor === "ground") ? 8 : 6, view === "all" ? 6.6 : y + 1, view === "ground" || (view === "top" && topFloor === "ground") ? 8.825 : 4.5];
   if (wasWalking) {
     camera.position
       .fromArray(p)
       .sub(new THREE.Vector3(...t))
-      .multiplyScalar(Math.max(1, 0.95 / camera.aspect))
+      .multiplyScalar(cameraAspectFit())
       .add(new THREE.Vector3(...t));
     orbit.target.fromArray(t);
     transition = null;
@@ -565,13 +587,13 @@ function resize() {
   const w = viewport.clientWidth,
     h = viewport.clientHeight;
   if (!w || !h) return;
-  const previousFit = Math.max(1, 0.95 / camera.aspect);
+  const previousFit = cameraAspectFit();
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   if (mode === "overview") {
     camera.position
       .sub(orbit.target)
-      .multiplyScalar(Math.max(1, 0.95 / camera.aspect) / previousFit)
+      .multiplyScalar(cameraAspectFit() / previousFit)
       .add(orbit.target);
     transition = null;
   }
@@ -609,7 +631,7 @@ function animate() {
     avatar.visible =
       walker.third &&
       camera.position.distanceTo(
-        walker.position.clone().add(new THREE.Vector3(0, 1.6, 0)),
+        walker.position.clone().add(new THREE.Vector3(0, EYE_HEIGHT, 0)),
       ) > 0.55;
     statusTimer += dt;
     if (statusTimer > 0.3) {
@@ -636,7 +658,10 @@ function animate() {
     }
     orbit.update();
   }
-  for (const { room, button } of labels) {
+  const occupied = [];
+  const orderedLabels = [...labels].sort((a, b) =>
+    Number(b.room === selected) - Number(a.room === selected));
+  for (const { room, button, width, height } of orderedLabels) {
     let show =
       mode === "overview" &&
       (room.floor !== 2 || !villa.roof.visible) &&
@@ -646,11 +671,22 @@ function animate() {
     if (view === "all") v.y += room.floor * 2.3;
     v.project(camera);
     show = show && v.z < 1 && Math.abs(v.x) < 0.96 && Math.abs(v.y) < 0.92;
-    button.hidden = !show;
     if (show) {
-      button.style.left = (v.x * 0.5 + 0.5) * viewport.clientWidth + "px";
-      button.style.top = (-v.y * 0.5 + 0.5) * viewport.clientHeight + "px";
+      const x = (v.x * 0.5 + 0.5) * viewport.clientWidth;
+      const y = (-v.y * 0.5 + 0.5) * viewport.clientHeight;
+      const rect = { left: x - width / 2 - 5, right: x + width / 2 + 5,
+        top: y - height - 5, bottom: y + 15 };
+      show = rect.left >= 0 && rect.right <= viewport.clientWidth && rect.top >= 0 &&
+        rect.bottom <= viewport.clientHeight && !occupied.some((other) =>
+        rect.left < other.right && rect.right > other.left &&
+        rect.top < other.bottom && rect.bottom > other.top);
+      if (show) {
+        occupied.push(rect);
+        button.style.left = x + "px";
+        button.style.top = y + "px";
+      }
     }
+    button.hidden = !show;
   }
   renderer.render(scene, camera);
   requestAnimationFrame(animate);
